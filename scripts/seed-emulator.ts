@@ -6,7 +6,7 @@ if (
   throw Error("Refusing to seed without BOTH emulators enabled.");
 process.env.FIREBASE_PROJECT_ID = "demo-sky-numeracy";
 process.env.FIREBASE_DATABASE_URL = "https://demo-sky-numeracy.firebaseio.com";
-const { admin, TUTOR_EMAIL } = await import("../server/admin");
+const { admin, TUTOR_EMAIL } = await import("../server/admin.js");
 const { auth } = admin();
 const password = process.env.SKY_EMULATOR_TUTOR_PASSWORD || "SkyTutorTest!2026";
 const existing = await auth.getUserByEmail(TUTOR_EMAIL).catch(() => null);

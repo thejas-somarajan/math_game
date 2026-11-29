@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { ApiError, dispatch } from "../server/service";
+import { ApiError, dispatch } from "../server/service.js";
 
 export default async function handler(
   req: IncomingMessage & { body?: Record<string, unknown> },

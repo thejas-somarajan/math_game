@@ -36,6 +36,7 @@ import {
 import { emptyData, readData } from "../storage";
 import { uid, type AppData, type Level, type Session } from "../types";
 import { cacheGet, cachePut } from "./cache";
+import { readApiResponse } from "./http";
 import {
   hydrateAccount,
   hydrateSession,
@@ -79,6 +80,7 @@ export const useCloud = () => {
 type Config = {
   firebase: FirebaseOptions;
   tutorEmail: string;
+  serverConfigured?: boolean;
   emulator?: { authPort: number; databasePort: number };
 };
 let initial: Promise<{ auth: Auth; db: Database; config: Config }> | undefined;
@@ -91,19 +93,15 @@ async function post(body: Record<string, unknown>, user?: User | null) {
     },
     body: JSON.stringify(body),
   });
-  const result = await response.json().catch(() => ({
-    error:
-      "The secure game service is unavailable. Start the full app server, not a static file.",
-  }));
-  if (!response.ok)
-    throw Object.assign(new Error(result.error || "Request failed."), {
-      status: response.status,
-    });
-  return result;
+  return readApiResponse(response);
 }
 function initialise() {
   return (initial ??= (async () => {
     const config: Config = await post({ action: "config" });
+    if (config.serverConfigured === false)
+      throw Error(
+        "The game’s secure server still needs Firebase setup. Ask your tutor to finish the deployment configuration.",
+      );
     const app: FirebaseApp = initializeApp(config.firebase, "sky-client"),
       auth = getAuth(app),
       db = getDatabase(app);

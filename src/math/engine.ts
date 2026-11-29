@@ -1,5 +1,5 @@
 import raw from "../data/templates.json" with { type: "json" };
-import type { Difficulty } from "../types";
+import type { Difficulty } from "../types.js";
 export type Expr = number | "?" | [string, Expr, Expr];
 export type Template = {
   id: string;

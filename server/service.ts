@@ -1,13 +1,13 @@
 import type { DecodedIdToken } from "firebase-admin/auth";
 import { randomUUID } from "node:crypto";
-import { admin, publicConfig, TUTOR_EMAIL } from "./admin";
+import { admin, publicConfig, TUTOR_EMAIL } from "./admin.js";
 import {
   cleanProfile as parseProfile,
   keyHash,
   matchesPin,
   pinHash,
   validateAttempt,
-} from "./validation";
+} from "./validation.js";
 import {
   hydrateAccount,
   hydrateProfile,
@@ -18,7 +18,7 @@ import {
   type Control,
   type Learning,
   type StudentAccount,
-} from "../src/cloud/types";
+} from "../src/cloud/types.js";
 import {
   award,
   isAvailable,
@@ -28,8 +28,8 @@ import {
   type Attempt,
   type Profile,
   type Session,
-} from "../src/types";
-import type { Snapshot } from "../src/game/controller";
+} from "../src/types.js";
+import type { Snapshot } from "../src/game/controller.js";
 
 export class ApiError extends Error {
   constructor(

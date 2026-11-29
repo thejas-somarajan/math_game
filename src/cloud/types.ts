@@ -3,7 +3,7 @@ import {
   type AppData,
   type Profile,
   type Session,
-} from "../types";
+} from "../types.js";
 
 export type Control = {
   revision: number;

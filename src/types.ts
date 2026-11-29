@@ -33,8 +33,8 @@ export type Attempt = {
   timeMs: number;
   timestamp: number;
   proof?: {
-    left: import("./math/engine").Expr;
-    right: import("./math/engine").Expr;
+    left: import("./math/engine.js").Expr;
+    right: import("./math/engine.js").Expr;
     prompt: string;
   };
   exitTicket?: number;

@@ -62,6 +62,11 @@ export function publicConfig() {
       appId: "1:136231842792:web:152c7aa37a9bfa827d6a5d",
     },
     tutorEmail: TUTOR_EMAIL,
+    serverConfigured:
+      process.env.VERCEL !== "1" ||
+      checkEmulators() ||
+      !!process.env.FIREBASE_SERVICE_ACCOUNT_JSON?.trim() ||
+      !!process.env.GOOGLE_APPLICATION_CREDENTIALS?.trim(),
     emulator: process.env.FIREBASE_AUTH_EMULATOR_HOST
       ? { authPort: 9099, databasePort: 9000 }
       : null,

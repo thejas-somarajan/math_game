@@ -1,5 +1,5 @@
 import fs from "node:fs";
-import { Generator, templates, valid } from "../src/math/engine";
+import { Generator, templates, valid } from "../src/math/engine.js";
 const g = new Generator();
 for (const t of templates) {
   const defaults: Record<string, unknown[]> = {};

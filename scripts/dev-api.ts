@@ -1,5 +1,5 @@
 import { createServer } from "node:http";
-import handler from "../api/sky";
+import handler from "../api/sky.js";
 createServer((req, res) => {
   if (req.url?.split("?")[0] === "/api/sky") void handler(req, res);
   else {

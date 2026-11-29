@@ -4,8 +4,8 @@ import {
   templates,
   type Question,
   type Template,
-} from "../math/engine";
-import type { Difficulty, Level } from "../types";
+} from "../math/engine.js";
+import type { Difficulty, Level } from "../types.js";
 export type Entity = {
   id: number;
   x: number;

@@ -56,7 +56,8 @@ Local development can use `GOOGLE_APPLICATION_CREDENTIALS` instead of inline ser
 ```sh
 npm run dev       # frontend :4173 and secure API :4174; loads .env.local
 npm test          # maths, engine, input, storage and server validation
-npm run build     # browser/server type checks and production frontend
+npm run test:runtime # compile and load the API with plain Node (no dev loader)
+npm run build     # browser/server checks, production API smoke check and frontend
 npm start         # production frontend + API on :4173
 ```
 
@@ -64,7 +65,7 @@ For `npm start`, load `.env.local` with `node --env-file=.env.local --import tsx
 
 ## Vercel rollout
 
-The source is prepared on `updates/sky-numeracy`; `main` is unchanged. Import the repository into Vercel with the repository root, Vite, build command `npm run build` and output `dist`. The root `api` function is deployed alongside the frontend; do not deploy `dist` alone. Set the server variables for the intended Preview/Production environments. Use a separate test backend for previews with untrusted code.
+The implementation is merged into `main`. Import the repository into Vercel with the repository root, Vite, build command `npm run build` and output `dist`. The root `api` function is deployed alongside the frontend; do not deploy `dist` alone. Set the server variables for the intended Preview/Production environments. Use a separate test backend for previews with untrusted code.
 
 Before production:
 
@@ -79,6 +80,17 @@ npm run rules:sync -- '../Interactive Learning'
 ```
 
 The merge preserves unrelated namespaces and prevents new Sky custom-auth students from being treated as tutors by the older app's non-anonymous checks. It does not deploy live rules. Production credentials and a hosted deployment are not bundled with this source.
+
+## If the hosted page opens but sign-in is unavailable
+
+The artwork loading only verifies the frontend. The game also needs the `/api/sky` server function and the Firebase setup above.
+
+- `FUNCTION_INVOCATION_FAILED` / HTTP 500: check the function logs and deploy the latest `main`. Server imports use explicit `.js` paths and NodeNext TypeScript configuration; `npm run build` now verifies the compiled API can load in plain Node before publishing.
+- “Secure server still needs Firebase setup”: set `FIREBASE_SERVICE_ACCOUNT_JSON` in Vercel's **Production** environment with a service-account JSON for `tutorassist-d1eda`, then redeploy. Keep it server-only; never add a `VITE_` prefix or put a private key in chat or Git.
+- A Vercel protection prompt: use the production domain for tablet play, rather than a protected deployment URL. Tutor and student access remains controlled by the game's own sign-in.
+- The API config works but progress/control access fails: check that the merged `database.rules.json` has been deployed to `tutorassist-d1eda` and that the credential can access Firebase Authentication and Realtime Database.
+
+A healthy configuration request returns HTTP 200 and JSON. On Vercel, `serverConfigured: false` means no server credential was configured; `true` confirms a credential setting is present, not that every Firebase permission has been verified. Actual tutor and student sign-in still need to be tested after setup.
 
 ## Local emulator demo and integration tests
 

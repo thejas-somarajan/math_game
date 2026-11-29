@@ -2,9 +2,11 @@
 
 ## Automated checks
 
-- `npm test`: **80 tests passed**, including 10,000 independently checked examples for each of 52 question templates (**520,000 substitutions**). Coverage includes all maths caps, decimals, distractors, fallbacks, repetition, assigned boss content and legacy local-data compatibility.
+- `npm test`: **82 tests passed**, including 10,000 independently checked examples for each of 52 question templates (**520,000 substitutions**). Coverage includes all maths caps, decimals, distractors, fallbacks, repetition, assigned boss content and legacy local-data compatibility.
 - `npm run test:cloud`: **10 tests passed** (one parent test and nine integration scenarios), using isolated `demo-sky-numeracy` Firebase Authentication and Realtime Database emulators. No live Tutor Assist records were used.
-- `npm run build`: browser and server TypeScript checks and the Vite production build passed.
+- `npm run build`: browser and server TypeScript checks, a plain-Node production API startup check and the Vite production build passed.
+- The production startup check compiles the real API import graph and invokes its public config route without `tsx` or Vite. It catches the extensionless ESM imports that caused the first hosted function to fail before handling requests. Server modules now use explicit `.js` imports and NodeNext compilation.
+- HTTP response tests cover Vercel plain-text/HTML failures, hosting protection, missing API routes and malformed success responses. Hosted errors no longer incorrectly instruct a user to start a local static server.
 - Dependency audit: **zero vulnerabilities** after applying a compatible Vite patch and a patched gRPC dependency override.
 
 Game coverage includes all 15 missions at all three flying presets, every three-question boss shield, 90-second flight timelines, ammo gates, countdowns, deterministic wave replay, checkpoint rollback and version 1/2-to-3 migration. Resizing rebases world entities and rollback checkpoints while preserving mission difficulty. Composed tutor/student/network/hidden pauses cannot release each other; the same question and frozen world survive a pause.

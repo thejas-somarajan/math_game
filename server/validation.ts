@@ -10,13 +10,13 @@ import {
   templates,
   type Expr,
   type Template,
-} from "../src/math/engine";
+} from "../src/math/engine.js";
 import {
   defaultDifficulty,
   newProfile,
   type Attempt,
   type Profile,
-} from "../src/types";
+} from "../src/types.js";
 
 export function pinHash(pin: string, salt = randomBytes(24).toString("hex")) {
   return { salt, hash: scryptSync(pin, salt, 32).toString("hex") };
