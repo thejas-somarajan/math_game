@@ -85,7 +85,7 @@ The merge preserves unrelated namespaces and prevents new Sky custom-auth studen
 
 The artwork loading only verifies the frontend. The game also needs the `/api/sky` server function and the Firebase setup above.
 
-- `FUNCTION_INVOCATION_FAILED` / HTTP 500: check the function logs and deploy the latest `main`. Server imports use explicit `.js` paths and NodeNext TypeScript configuration; `npm run build` now verifies the compiled API can load in plain Node before publishing.
+- `FUNCTION_INVOCATION_FAILED` / HTTP 500: check the function logs and deploy the latest `main`. Server imports use explicit `.js` paths and NodeNext TypeScript configuration. A scoped `jwks-rsa` → `jose` v5 override avoids the Firebase Admin dependency crash in hosted CommonJS loaders. `npm run build` checks API startup with ESM `require()` support disabled and verifies signing-key conversion before publishing.
 - “Secure server still needs Firebase setup”: set `FIREBASE_SERVICE_ACCOUNT_JSON` in Vercel's **Production** environment with a service-account JSON for `tutorassist-d1eda`, then redeploy. Keep it server-only; never add a `VITE_` prefix or put a private key in chat or Git.
 - A Vercel protection prompt: use the production domain for tablet play, rather than a protected deployment URL. Tutor and student access remains controlled by the game's own sign-in.
 - The API config works but progress/control access fails: check that the merged `database.rules.json` has been deployed to `tutorassist-d1eda` and that the credential can access Firebase Authentication and Realtime Database.

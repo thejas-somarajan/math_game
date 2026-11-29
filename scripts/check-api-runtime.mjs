@@ -45,9 +45,12 @@ try {
     process.execPath,
     [
       "--input-type=module",
+      "--no-experimental-require-module",
       "-e",
       `
     import assert from 'node:assert/strict';
+    import { createSign, createVerify, generateKeyPairSync } from 'node:crypto';
+    import jwks from 'jwks-rsa';
     const { default: handler } = await import(process.argv[1]);
     const headers = {};
     let status, body;
@@ -62,7 +65,14 @@ try {
     assert.equal(config.FIREBASE_SERVICE_ACCOUNT_JSON, undefined);
     await handler({ method: 'GET' }, response);
     assert.equal(status, 405);
-    console.log('Production API runtime check passed: plain Node ESM imports and /api/sky config response.');
+    const { publicKey, privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+    const jwk = { ...publicKey.export({ format: 'jwk' }), kid: 'runtime-test', use: 'sig', alg: 'RS256' };
+    const client = new jwks.JwksClient({ jwksUri: 'https://unused.invalid', cache: false, fetcher: async () => ({ keys: [jwk] }) });
+    const key = await client.getSigningKey('runtime-test');
+    const signature = createSign('RSA-SHA256').update('sky-runtime-test').sign(privateKey);
+    assert(createVerify('RSA-SHA256').update('sky-runtime-test').verify(key.getPublicKey(), signature));
+    assert(!createVerify('RSA-SHA256').update('altered-payload').verify(key.getPublicKey(), signature));
+    console.log('Production API runtime check passed: ESM imports, hosted CommonJS dependency loading, config response and signing-key validation.');
   `,
       pathToFileURL(path.join(output, "api/sky.js")).href,
     ],

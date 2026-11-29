@@ -55,8 +55,13 @@ test(
       projectId: "demo-sky-numeracy",
       database: {
         host: "127.0.0.1",
-        port: 9000,
-        rules: await readFile("database.rules.json", "utf8"),
+        port: Number(
+          process.env.FIREBASE_DATABASE_EMULATOR_HOST?.split(":").pop() || 9000,
+        ),
+        rules: await readFile(
+          new URL("../../database.rules.json", import.meta.url),
+          "utf8",
+        ),
       },
     });
     const { root, auth, db } = admin();
