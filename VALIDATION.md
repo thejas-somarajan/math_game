@@ -1,36 +1,45 @@
-# Validation record
+# Validation record — 29 November 2026
 
 ## Automated checks
 
-`npm run build` completes TypeScript checking and a Vite production build. `npm test` runs 74 independent automated checks.
+- `npm test`: **80 tests passed**, including 10,000 independently checked examples for each of 52 question templates (**520,000 substitutions**). Coverage includes all maths caps, decimals, distractors, fallbacks, repetition, assigned boss content and legacy local-data compatibility.
+- `npm run test:cloud`: **10 tests passed** (one parent test and nine integration scenarios), using isolated `demo-sky-numeracy` Firebase Authentication and Realtime Database emulators. No live Tutor Assist records were used.
+- `npm run build`: browser and server TypeScript checks and the Vite production build passed.
+- Dependency audit: **zero vulnerabilities** after applying a compatible Vite patch and a patched gRPC dependency override.
 
-- 10,000 random examples for each of 52 templates: **520,000 independent rational substitutions**. The checker does not call the generator’s evaluator or answer formulas.
-- Every generated answer is non-negative, within its cap and a whole number or one decimal place. Multiple-choice options are unique and contain the answer; prompt length is at most 25 words.
-- Every supported cap (20, 50, 100 and 200), decimal filtering, consecutive-number repetition prevention, stored fallbacks and random-source failure.
-- All 15 missions complete in scripted simulations, including a three-question shield and boss battle in every mission. Default resupply cadence is 45 seconds of flight time; scripted intervals meet the 45–90 second target.
-- Every level has a strictly increasing boss-health, movement-speed and bullet-speed curve; later bosses fire wider fans and aimed shots. Boss entry clears regular enemies and waits for all three shield answers. Legacy four-minute checkpoints migrate while preserving score, lives, shield progress and proportional boss health.
-- No world advancement during a question; wrong-answer ammo/life safety; exact two-second countdown; single-life invulnerability; full checkpoint restoration and deterministic enemy replay.
-- Practice mode never advances flight. Question pause/resume preserves the prompt. Saved question signatures force fresh numbers after reopening.
-- Assignment locks, decimal availability, star thresholds and progression with explicit lock overrides.
-- IndexedDB round trips, ordered saves, exact report-fixture totals after ten questions and complete per-student/all-app deletion, while preserving other learners.
-- PIN input limits, salted hashes, matching and wrong-PIN rejection. The default login accepts 110401 on fresh and migrated installations, preserves existing learner records, and does not overwrite later intentional PIN changes.
-- Multi-touch input tracks separate fingers and keyboard sources, supports diagonal movement plus firing, releases each source independently, and resets safely. Controller integration verifies that button input moves and shoots only during active flight.
+Game coverage includes all 15 missions at all three flying presets, every three-question boss shield, 90-second flight timelines, ammo gates, countdowns, deterministic wave replay, checkpoint rollback and version 1/2-to-3 migration. Resizing rebases world entities and rollback checkpoints while preserving mission difficulty. Composed tutor/student/network/hidden pauses cannot release each other; the same question and frozen world survive a pause.
 
-## Browser checks
+Cloud integration scenarios cover:
 
-Actual local production build checked through the browser UI, using a separate test origin so the main localhost address remains ready for the user’s first-run setup:
+1. HTTP method restrictions, malformed JSON, unauthenticated requests and uncached public configuration.
+2. Approved tutor identity, rejected unrelated accounts, denied guests, denied cross-student reads and denied client credential/administrator writes.
+3. Single-device leases, heartbeat renewal, persistent pause/end/allow commands, acknowledgements and locked launch routes.
+4. Server question validation, idempotent attempts and mission completion, checkpoint restart, preserved settings, report results and progression with explicit lock overrides.
+5. Explicit local import, student-ID remapping, retained progress and rejection of duplicate imports.
+6. Five-failure login cooldowns and generic unknown-user errors.
+7. PIN revocation, expired lease replacement and disabled-account rejection.
+8. Existing Tutor Assist room ownership, anonymous room membership and tutor access; Sky custom-auth students cannot become legacy tutors.
+9. Complete cloud deletion, including credentials, Firebase student user, attempts, sessions, checkpoints, leases, active flight and import markers.
 
-- Mission screen and original art, nickname-only first-run setup and tutorial. Tutor login with 110401 verified against an existing browser installation after migration.
-- Wrong-answer bar hint, fresh-number retry, second-error worked example with different numbers, correct-answer feedback, ammo refill and countdown.
-- Saved learner retained after a page reload, PIN gate, tutor console, assignment of all three modules and reports.
-- CSV file downloaded and inspected: correct question rows, numeric responses and results, UTF-8 encoding and actual CSV row breaks.
-- Decimal keypad accepted a numerically equivalent trailing-zero answer (29.70 for 29.7).
-- Story practice showed the substitution preview before locking the answer; the shooter remained frozen.
-- Phone-sized 390 × 844 layout inspected for readable equations, scrolling question cards, full-size answer controls and safe pause/exit.
-- Tablet controls checked at 768 × 1024 portrait and 1024 × 768 landscape. All direction, FIRE, BOMB and AUTO-FIRE buttons fit within the viewport and have touch targets of at least 48 pixels. Actual held-button interaction moved the jet and consumed ammunition with auto-fire off. Multi-finger source independence is covered by automated tests; physical multi-touch hardware still needs a device playtest.
-- Desktop and tablet-width mission layouts inspected; phone, tablet and desktop playfield controls provided.
-- Runtime assets and requests are local; the delivered static build needs no internet service. Tablet play intentionally uses the local Wi-Fi connection to the computer.
+IndexedDB tests verify immutable cache snapshots, ordered pending-save writes and cache deletion. Legacy IndexedDB records remain available for explicit tutor import. The old local PIN tests concern migration compatibility only; hosted access never uses that PIN.
 
-## Limits requiring a real-device playtest
+## Browser observations
 
-The automated tests simulate all missions; a human has not played the entire campaign at its natural duration. Physical iPad/Android touch behaviour, installed offline speech voices, 2020-tablet 60 fps, and measured under-three-second cold start / under-300-ms overlay latency still need device measurements. No claim of a completed external accessibility or privacy audit is made. PDF export uses the browser print dialog rather than a native mobile share sheet.
+The local game was tested through the browser against demo Firebase services:
+
+- Tutor sign-in with the emulator-only account, student creation, independent student sign-in and mission launch.
+- Live dashboard connection, mission state, lives/ammo and learning-attempt updates across separate tutor and student tabs.
+- A tutor pause during a maths question removes the student's answer/resume controls; tutor Resume restores the exact same equation and choices. The dashboard shows command acknowledgement.
+- Correct-answer feedback, ammunition refill, two-second countdown and scrolling flight with the generated terrain, sprites and enemy effects.
+- Full-viewport cockpit inspected at desktop, **768 × 1024 portrait tablet**, **1024 × 768 landscape tablet** and **390 × 844** phone sizes. World dimensions change with viewport aspect ratio; the game is no longer constrained to a portrait card.
+- Direction and action controls remain inside the viewport. DOM measurements confirmed direction, fire, bomb, auto-fire and pause targets are at least 48 pixels. Held-input independence and clearing are also covered by engine/input tests.
+- Phone question overlays fit without horizontal overflow and retain scrolling for longer explanations. No browser console errors were observed during these checks.
+- `npm run demo` starts clean demo emulators, seeds only the demo tutor and serves the production build with its secure API. Demo mode is labelled explicitly.
+
+The two local rules sources contain the same merged rules. Live Firebase rules and a Vercel production deployment have **not** been published. Production sign-in and live-account rollout still require server credentials and deployment as described in README.md.
+
+## Remaining hardware and rollout checks
+
+Automated simulations complete the campaign; a human has not played every mission at natural duration. Physical iPad/Android multi-touch, offline device speech voices, cold-start timing, overlay-response timing and sustained 60 fps on older tablets still need measurements on those devices. Native full-screen support varies; unsupported browsers use the full-viewport layout. CSV and browser Print / Save PDF remain the existing export implementation; this change does not introduce a native mobile PDF share sheet.
+
+Before real lessons, configure the server-only Firebase Admin credential, review and deploy the merged database rules, deploy a Vercel preview and exercise the existing tutor account plus a test student. Shared Tutor Assist rules were regression-tested in emulators; its live production app was not modified or used for test lessons.

@@ -8,6 +8,7 @@ import { QuestionPanel } from "./QuestionPanel";
 import { Icon, Stars } from "./Icons";
 import { FlightInput, type FlightAction } from "../game/input";
 import { TabletControls } from "./TabletControls";
+import { useCloud } from "../cloud/Cloud";
 export function Game({
   data,
   profile,
@@ -20,9 +21,17 @@ export function Game({
   profile: Profile;
   level: Level;
   practice: boolean;
-  onSave: () => void;
+  onSave: (options?: {
+    completed?: boolean;
+    lives?: number;
+    startedAt?: number;
+    end?: boolean;
+  }) => void;
   onExit: () => void;
 }) {
+  const cloud = useCloud();
+  const handledEnd = useRef(-1);
+  const stage = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null),
     controller = useRef<Controller | null>(null),
     [, refresh] = useState(0),
@@ -117,7 +126,11 @@ export function Game({
             delete data.checkpoints[savedKey];
             setResult({ stars, accuracy });
             audio.stop();
-            onSave();
+            onSave({
+              completed: true,
+              lives: engine.w.lives,
+              startedAt: attemptStart.current,
+            });
           },
         },
         stored,
@@ -132,6 +145,9 @@ export function Game({
     ))
       engine.failures[a.skill] = (engine.failures[a.skill] || 0) + 1;
     controller.current = engine;
+    if (!cloud.connected) engine.pause("network");
+    if (cloud.control?.paused) engine.pause("tutor");
+    if (cloud.control?.playAllowed === false) engine.pause("access");
     audio.music = data.settings.music;
     audio.sound = data.settings.sound;
     audio.start(level.id);
@@ -139,6 +155,18 @@ export function Game({
     const ctx = canvas.current?.getContext("2d");
     if (!ctx) return;
     const renderer = new Renderer(ctx, level.id, level.bossConfig.art);
+    const resize = () => {
+      resetInput();
+      const box = stage.current?.getBoundingClientRect();
+      if (box && box.height > 0 && canvas.current) {
+        engine.resize((720 * box.width) / box.height);
+        canvas.current.width = engine.width;
+        canvas.current.height = 720;
+      }
+    };
+    const observer = new ResizeObserver(resize);
+    if (stage.current) observer.observe(stage.current);
+    resize();
     let last = performance.now(),
       acc = 0,
       raf = 0,
@@ -152,6 +180,14 @@ export function Game({
       }
       renderer.draw(engine, data.settings.reducedMotion, profile.jet);
       if (now - lastRefresh > 100) {
+        cloud.telemetry({
+          level: level.id,
+          phase: engine.phase,
+          score: engine.w.score,
+          lives: engine.w.lives,
+          ammo: engine.w.ammo,
+          boss: engine.w.bossActive,
+        });
         refresh((x) => x + 1);
         lastRefresh = now;
       }
@@ -176,7 +212,7 @@ export function Game({
           engine.stopped = true;
           audio.stop();
           setNotice("Session complete. Your progress is saved.");
-          onSave();
+          onSave({ end: true });
         }
       } else if (Date.now() >= breakAt.current) {
         engine.pause();
@@ -209,20 +245,27 @@ export function Game({
       ku = (e: KeyboardEvent) => keys(e, false);
     const blur = () => {
       resetInput();
-      engine.pause();
+      engine.pause("hidden");
     };
     const hide = () => {
       if (document.hidden) blur();
     };
+    const fullscreenChange = () => {
+      resetInput();
+      if (!document.fullscreenElement) engine.pause();
+    };
+    document.addEventListener("fullscreenchange", fullscreenChange);
     window.addEventListener("keydown", kd);
     window.addEventListener("keyup", ku);
     window.addEventListener("blur", blur);
     document.addEventListener("visibilitychange", hide);
     refresh((x) => x + 1);
     return () => {
+      observer.disconnect();
       cancelAnimationFrame(raf);
       clearInterval(timer);
       audio.stop();
+      document.removeEventListener("fullscreenchange", fullscreenChange);
       window.removeEventListener("keydown", kd);
       window.removeEventListener("keyup", ku);
       window.removeEventListener("blur", blur);
@@ -236,12 +279,56 @@ export function Game({
       }
       engine.stopped = true;
       resetInput();
+      cloud.telemetry({
+        level: 0,
+        phase: "missions",
+        score: engine.w.score,
+        lives: engine.w.lives,
+        ammo: engine.w.ammo,
+        boss: false,
+      });
     };
   }, []);
+  useEffect(() => {
+    const engine = controller.current;
+    if (!engine) return;
+    resetInput();
+    if (!cloud.connected) engine.pause("network");
+    else engine.resume("network");
+    if (cloud.control?.paused) engine.pause("tutor");
+    else engine.resume("tutor");
+    const locked =
+      !profile.assigned.includes(level.id) || profile.locks[level.id] === true;
+    if (locked || cloud.control?.playAllowed === false) engine.pause("access");
+    else engine.resume("access");
+    if (
+      cloud.control?.command === "end" &&
+      cloud.control.revision !== handledEnd.current
+    ) {
+      handledEnd.current = cloud.control.revision;
+      data.checkpoints[savedKey] = {
+        ...engine.snapshot(),
+        startedAt: attemptStart.current,
+      };
+      const s = sessionRef.current;
+      if (s) s.endedAt = Date.now();
+      engine.stopped = true;
+      audio.stop();
+      onSave({ end: true });
+    }
+    if (cloud.connected && cloud.control)
+      cloud.acknowledge(cloud.control.revision);
+    refresh((x) => x + 1);
+  }, [
+    cloud.connected,
+    cloud.control?.revision,
+    profile.assigned.join(","),
+    profile.locks[level.id],
+  ]);
   function leave() {
     const s = sessionRef.current;
     if (s && !s.endedAt) s.endedAt = Date.now();
-    onSave();
+    onSave({ end: true });
     onExit();
   }
   function record(a: Attempt) {
@@ -253,13 +340,13 @@ export function Game({
     if (e.buttons || e.pointerType === "touch") {
       const r = e.currentTarget.getBoundingClientRect();
       controller.current?.move(
-        ((e.clientX - r.left) / r.width) * 480,
+        ((e.clientX - r.left) / r.width) * (controller.current?.width ?? 480),
         ((e.clientY - r.top) / r.height) * 720,
       );
     }
   };
   return (
-    <main className="flight-page">
+    <main className="flight-page cockpit-flight">
       <div className="flight-heading">
         <button
           className="text-button"
@@ -281,52 +368,6 @@ export function Game({
         </button>
       </div>
       <div className="flight-layout">
-        <aside className="flight-side">
-          <span className="eyebrow">Your mission</span>
-          <h2>{level.skill}</h2>
-          <p>{level.subtitle}</p>
-          <div className="side-fact">
-            <Icon name="spark" />
-            <span>
-              Think. Resupply. Fly.
-              <small>Correct maths is your only fuel.</small>
-            </span>
-          </div>
-          <div className="flight-hints">
-            <h3>Pilot’s checklist</h3>
-            <p>
-              Move with <kbd>W A S D</kbd> or arrow keys.
-            </p>
-            <p>On a tablet, hold the direction buttons or drag your jet.</p>
-            <p>
-              Hold <kbd>Space</kbd> to fire, or use auto-fire.
-            </p>
-            <p>
-              Press <kbd>B</kbd> to use an energy bomb.
-            </p>
-            <p>Every question is a safe place to think.</p>
-          </div>
-          <button
-            className="button secondary full"
-            onClick={() => {
-              if (game) {
-                game.auto = !game.auto;
-                refresh((x) => x + 1);
-              }
-            }}
-          >
-            Auto-fire {game?.auto ? "ON" : "OFF"}
-          </button>
-          {game && (
-            <button
-              className="button secondary full"
-              disabled={game.w.bombs === 0}
-              onClick={() => game.bomb()}
-            >
-              Energy bomb · {game.w.bombs}
-            </button>
-          )}
-        </aside>
         <div className="play-column">
           <div className="arcade-shell">
             <div className="arcade-hud">
@@ -350,7 +391,7 @@ export function Game({
                 </i>
               </span>
             </div>
-            <div className="canvas-wrap">
+            <div className="canvas-wrap" ref={stage}>
               <canvas
                 ref={canvas}
                 width="480"
@@ -372,15 +413,20 @@ export function Game({
               />
               {game &&
                 (game.phase === "question" ||
-                  (game.phase === "countdown" && game.w.ammo > 0)) &&
+                  (game.phase === "countdown" && game.w.ammo > 0) ||
+                  (game.phase === "paused" &&
+                    (game.resumePhase === "question" ||
+                      game.resumePhase === "countdown"))) &&
                 !result && (
-                  <QuestionPanel
-                    game={game}
-                    studentId={profile.id}
-                    sessionId={sessionRef.current?.id ?? ""}
-                    onAttempt={record}
-                    readAloud={data.settings.readAloud}
-                  />
+                  <div hidden={game.phase === "paused"}>
+                    <QuestionPanel
+                      game={game}
+                      studentId={profile.id}
+                      sessionId={sessionRef.current?.id ?? ""}
+                      onAttempt={record}
+                      readAloud={data.settings.readAloud}
+                    />
+                  </div>
                 )}
               {game?.phase === "paused" && (
                 <div className="game-overlay">
@@ -393,19 +439,34 @@ export function Game({
                     <p>
                       {game.stopped
                         ? "Your session has ended and your progress is safe."
-                        : "Your jet and your progress are safe."}
+                        : !cloud.connected
+                          ? "Reconnecting to mission control. Your flight is frozen."
+                          : cloud.control?.playAllowed === false
+                            ? "Your tutor has ended play. Your progress is saved."
+                            : cloud.control?.paused
+                              ? "Your tutor has paused the flight. Please wait for them to resume."
+                              : !profile.assigned.includes(level.id) ||
+                                  profile.locks[level.id]
+                                ? "Your tutor has locked this mission. Return to the mission map."
+                                : "Your jet and your progress are safe."}
                     </p>
-                    {!game.stopped && (
-                      <button
-                        className="button primary full"
-                        onClick={() => {
-                          setNotice("");
-                          game.resume();
-                        }}
-                      >
-                        Continue flight <Icon name="arrow" />
-                      </button>
-                    )}
+                    {!game.stopped &&
+                      cloud.connected &&
+                      !cloud.control?.paused &&
+                      cloud.control?.playAllowed !== false &&
+                      profile.assigned.includes(level.id) &&
+                      !profile.locks[level.id] && (
+                        <button
+                          className="button primary full"
+                          onClick={() => {
+                            setNotice("");
+                            game.resume("hidden");
+                            game.resume();
+                          }}
+                        >
+                          Continue flight <Icon name="arrow" />
+                        </button>
+                      )}
                     <button className="button secondary full" onClick={leave}>
                       Back to missions
                     </button>
@@ -461,7 +522,9 @@ export function Game({
                   ? `BOSS RANK ${level.id}`
                   : `SECTOR ${Math.min(level.segments.length, (game?.w.segment ?? 0) + 1)} / ${level.segments.length}`}
               </span>
-              <span>✦ {profile.name}</span>
+              <span>
+                ✦ {profile.name} · {game?.difficulty.flying || "standard"}
+              </span>
             </div>
           </div>
           {!practice && (
@@ -478,32 +541,6 @@ export function Game({
             />
           )}
         </div>
-        <aside className="flight-side right">
-          <span className="eyebrow">Learning radar</span>
-          <div className="radar">
-            <div />
-            <Icon name="plane" size={27} />
-          </div>
-          <h3>
-            {
-              [
-                "Build your number sense.",
-                "Discover the inverse.",
-                "Make the story balance.",
-              ][level.module - 1]
-            }
-          </h3>
-          <p>
-            Flying is the adventure.
-            <br />
-            Thinking is the superpower.
-          </p>
-          <div className="tiny-card">
-            <Icon name="shield" />
-            <strong>No rush, no penalties.</strong>
-            <p>Every mistake is a chance to learn something new.</p>
-          </div>
-        </aside>
       </div>
       {notice && (
         <div className="toast" role="status">

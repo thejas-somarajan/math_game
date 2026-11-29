@@ -320,7 +320,7 @@ test("Old four-minute checkpoints migrate without discarding score, lives or pro
   assert.equal(restored.w.lives, 2);
   assert.equal(restored.w.wave, 42);
   assert.equal(restored.w.ammo, 0);
-  assert.equal(restored.snapshot().version, 2);
+  assert.equal(restored.snapshot().version, 3);
   assert.equal(restored.snapshot().timelineDuration, 90);
   assert.equal(restored.w.bossHp, restored.level.bossConfig.health);
 });

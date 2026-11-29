@@ -1,0 +1,125 @@
+{
+  "rules": {
+    "tutors": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "(auth != null && auth.uid === $uid && auth.token.firebase.sign_in_provider !== 'anonymous') && auth.token.skyRole !== 'student'"
+      }
+    },
+    "rooms": {
+      "$code": {
+        ".read": "auth != null && (data.child('meta/tutorUid').val() === auth.uid || data.child('members/' + auth.uid).exists())",
+        "meta": {
+          ".write": "(auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && (!data.exists() || data.child('tutorUid').val() === auth.uid) && newData.child('tutorUid').val() === auth.uid) && auth.token.skyRole !== 'student'"
+        },
+        "members": {
+          "$uid": {
+            ".write": "auth != null && root.child('rooms/' + $code + '/meta').exists() && (auth.uid === $uid || root.child('rooms/' + $code + '/meta/tutorUid').val() === auth.uid)",
+            ".validate": "newData.isBoolean()"
+          }
+        },
+        "control": {
+          ".write": "auth != null && root.child('rooms/' + $code + '/meta/tutorUid').val() === auth.uid"
+        },
+        "$other": {
+          ".write": "auth != null && (root.child('rooms/' + $code + '/members/' + auth.uid).exists() || root.child('rooms/' + $code + '/meta/tutorUid').val() === auth.uid)"
+        }
+      }
+    },
+    "skyNumeracy": {
+      "tutors": {
+        ".read": false,
+        ".write": false
+      },
+      "credentials": {
+        ".read": false,
+        ".write": false
+      },
+      "throttle": {
+        ".read": false,
+        ".write": false
+      },
+      "active": {
+        ".read": false,
+        ".write": false
+      },
+      "imports": {
+        ".read": false,
+        ".write": false
+      },
+      "settings": {
+        "$uid": {
+          ".read": "(auth != null && root.child('skyNumeracy/tutors/' + auth.uid).val() === true && auth.token.firebase.sign_in_provider !== 'anonymous' && auth.token.skyRole !== 'student') && auth.uid === $uid",
+          ".write": false
+        }
+      },
+      "students": {
+        ".read": "auth != null && root.child('skyNumeracy/tutors/' + auth.uid).val() === true && auth.token.firebase.sign_in_provider !== 'anonymous' && auth.token.skyRole !== 'student'",
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid && auth.token.skyRole === 'student' && root.child('skyNumeracy/students/' + $uid + '/enabled').val() === true && auth.token.skyVersion === root.child('skyNumeracy/students/' + $uid + '/authVersion').val() && auth.token.skyLease === root.child('skyNumeracy/leases/' + $uid + '/id').val() && root.child('skyNumeracy/leases/' + $uid + '/expiresAt').val() > now",
+          ".write": false,
+          "ack": {
+            ".write": "auth != null && auth.uid === $uid && auth.token.skyRole === 'student' && root.child('skyNumeracy/students/' + $uid + '/enabled').val() === true && auth.token.skyVersion === root.child('skyNumeracy/students/' + $uid + '/authVersion').val() && auth.token.skyLease === root.child('skyNumeracy/leases/' + $uid + '/id').val() && root.child('skyNumeracy/leases/' + $uid + '/expiresAt').val() > now",
+            ".validate": "newData.hasChildren(['revision','at']) && newData.child('revision').isNumber() && newData.child('revision').val() <= root.child('skyNumeracy/students/' + $uid + '/control/revision').val() && newData.child('revision').val() >= 0 && (!data.exists() || newData.child('revision').val() >= data.child('revision').val()) && newData.child('at').isNumber() && newData.child('at').val() >= now - 5000 && newData.child('at').val() <= now + 5000",
+            "revision": {
+              ".validate": true
+            },
+            "at": {
+              ".validate": true
+            },
+            "$other": {
+              ".validate": false
+            }
+          },
+          "presence": {
+            ".write": "auth != null && auth.uid === $uid && auth.token.skyRole === 'student' && root.child('skyNumeracy/students/' + $uid + '/enabled').val() === true && auth.token.skyVersion === root.child('skyNumeracy/students/' + $uid + '/authVersion').val() && auth.token.skyLease === root.child('skyNumeracy/leases/' + $uid + '/id').val() && root.child('skyNumeracy/leases/' + $uid + '/expiresAt').val() > now",
+            ".validate": "newData.hasChildren(['online','at','level','phase','score','lives','ammo','boss','leaseId']) && newData.child('leaseId').val() === auth.token.skyLease && newData.child('online').isBoolean() && newData.child('at').isNumber() && newData.child('at').val() >= now - 5000 && newData.child('at').val() <= now + 5000 && newData.child('level').isNumber() && newData.child('level').val() >= 0 && newData.child('level').val() <= 15 && newData.child('phase').isString() && newData.child('phase').val().length <= 20 && newData.child('score').isNumber() && newData.child('lives').isNumber() && newData.child('ammo').isNumber() && newData.child('boss').isBoolean()",
+            "online": {
+              ".validate": true
+            },
+            "at": {
+              ".validate": true
+            },
+            "level": {
+              ".validate": true
+            },
+            "phase": {
+              ".validate": true
+            },
+            "score": {
+              ".validate": true
+            },
+            "lives": {
+              ".validate": true
+            },
+            "ammo": {
+              ".validate": true
+            },
+            "boss": {
+              ".validate": true
+            },
+            "leaseId": {
+              ".validate": true
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        }
+      },
+      "leases": {
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid && auth.token.skyRole === 'student' && auth.token.skyVersion === root.child('skyNumeracy/students/' + $uid + '/authVersion').val()",
+          ".write": false
+        }
+      },
+      "learning": {
+        ".read": "auth != null && root.child('skyNumeracy/tutors/' + auth.uid).val() === true && auth.token.firebase.sign_in_provider !== 'anonymous' && auth.token.skyRole !== 'student'",
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid && auth.token.skyRole === 'student' && root.child('skyNumeracy/students/' + $uid + '/enabled').val() === true && auth.token.skyVersion === root.child('skyNumeracy/students/' + $uid + '/authVersion').val() && auth.token.skyLease === root.child('skyNumeracy/leases/' + $uid + '/id').val() && root.child('skyNumeracy/leases/' + $uid + '/expiresAt').val() > now",
+          ".write": false
+        }
+      }
+    }
+  }
+}

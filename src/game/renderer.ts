@@ -54,26 +54,36 @@ export class Renderer {
   draw(game: Controller, reduced = false, jet = 0) {
     const c = this.ctx,
       w = game.w;
-    c.clearRect(0, 0, 480, 720);
+    const width = game.width;
+    c.clearRect(0, 0, width, 720);
     const im = this.images[`terrain-${this.level}`];
     if (im?.complete && im.naturalWidth) {
-      const h = (480 * im.height) / im.width,
+      const h = Math.max(720, (width * im.height) / im.width),
         offset = reduced ? 0 : (w.tick * 0.45) % h;
-      c.drawImage(im, 0, offset - h, 480, h);
-      c.drawImage(im, 0, offset, 480, h);
-      c.drawImage(im, 0, offset + h, 480, h);
+      const terrainWidth = (h * im.width) / im.height;
+      c.drawImage(im, (width - terrainWidth) / 2, offset - h, terrainWidth, h);
+      c.drawImage(im, (width - terrainWidth) / 2, offset, terrainWidth, h);
+      c.drawImage(im, (width - terrainWidth) / 2, offset + h, terrainWidth, h);
     } else {
       c.fillStyle = "#14595e";
-      c.fillRect(0, 0, 480, 720);
+      c.fillRect(0, 0, width, 720);
     }
     c.fillStyle = "rgba(5,26,34,.13)";
-    c.fillRect(0, 0, 480, 720);
+    c.fillRect(0, 0, width, 720);
     if (!reduced) {
       c.fillStyle = "rgba(240,255,250,.14)";
       for (let i = 0; i < 4; i++) {
         const y = ((w.tick * 0.7 + i * 210) % 1000) - 120;
         c.beginPath();
-        c.ellipse((i * 173) % 480, y, 85, 24, -0.5, 0, Math.PI * 2);
+        c.ellipse(
+          (((i * 173) % 480) / 480) * width,
+          y,
+          85,
+          24,
+          -0.5,
+          0,
+          Math.PI * 2,
+        );
         c.fill();
       }
     }
@@ -110,15 +120,20 @@ export class Renderer {
         140 + (this.level - 1) * 3.5,
       );
       c.fillStyle = "#132b38";
-      c.fillRect(100, 20, 280, 8);
+      c.fillRect(width / 2 - 110, 20, 220, 8);
       c.fillStyle = "#f7b878";
-      c.fillRect(100, 20, 280 * Math.max(0, w.bossHp / w.bossMaxHp), 8);
+      c.fillRect(
+        width / 2 - 110,
+        20,
+        220 * Math.max(0, w.bossHp / w.bossMaxHp),
+        8,
+      );
       c.font = "bold 11px sans-serif";
       c.fillStyle = "#fff4d6";
       c.textAlign = "center";
       c.fillText(
         `${game.level.bossConfig.name.toUpperCase()} · RANK ${this.level}`,
-        240,
+        width / 2,
         46,
       );
       c.textAlign = "start";
@@ -176,6 +191,6 @@ export class Renderer {
     g.addColorStop(0, "rgba(7,28,33,0)");
     g.addColorStop(1, "rgba(7,28,33,.65)");
     c.fillStyle = g;
-    c.fillRect(0, 630, 480, 90);
+    c.fillRect(0, 630, width, 90);
   }
 }

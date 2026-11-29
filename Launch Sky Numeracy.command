@@ -8,4 +8,8 @@ fi
 if [ ! -f dist/index.html ]; then
   npm run build || { read '?Build failed. Press Return to close.'; exit 1; }
 fi
-node scripts/serve.mjs --open
+if [ -f .env.local ]; then
+  node --env-file=.env.local --import tsx scripts/serve.mjs --open
+else
+  node --import tsx scripts/serve.mjs --open
+fi

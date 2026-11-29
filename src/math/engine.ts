@@ -1,4 +1,4 @@
-import raw from "../data/templates.json";
+import raw from "../data/templates.json" with { type: "json" };
 import type { Difficulty } from "../types";
 export type Expr = number | "?" | [string, Expr, Expr];
 export type Template = {

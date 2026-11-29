@@ -1,27 +1,21 @@
 import { useState } from "react";
-import type { AppData, Level, Profile } from "../types";
-import { isAvailable, newProfile, uid } from "../types";
-import { deleteStudent, emptyData } from "../storage";
-import { hashPin, salt, validPin } from "../security";
+import type { AppData, Level } from "../types";
+
+import { LiveTutor, AccountTools } from "./LiveTutor";
 import { Icon, Stars } from "./Icons";
 export function Tutor({
   data,
   levels,
   onSave,
   onClose,
-  onPlay,
 }: {
   data: AppData;
   levels: Level[];
   onSave: () => void;
   onClose: () => void;
-  onPlay: (level: Level, practice: boolean) => void;
 }) {
   const [tab, setTab] = useState("students"),
-    [selected, setSelected] = useState(data.selected),
-    [name, setName] = useState(""),
-    [newPin, setNewPin] = useState(""),
-    [note, setNote] = useState("");
+    [selected, setSelected] = useState(data.selected);
   const p = data.profiles.find((x) => x.id === selected) ?? data.profiles[0];
   const attempts = data.attempts.filter((a) => a.studentId === p?.id);
   const first = attempts.filter((a) => a.first);
@@ -85,29 +79,6 @@ export function Tutor({
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
-  function play(practice: boolean) {
-    const level = levels.find((l) => isAvailable(p, l.id));
-    if (!level) {
-      setNote("Assign and unlock a compatible mission first.");
-      return;
-    }
-    update(() => {
-      data.selected = p.id;
-      for (const s of data.sessions)
-        if (s.studentId === p.id && !s.endedAt) s.endedAt = Date.now();
-      data.sessions.push({
-        id: uid(),
-        studentId: p.id,
-        startedAt: Date.now(),
-        duration: practice ? 0 : data.settings.sessionLength,
-        levels: [],
-        results: [],
-        practice,
-        exitScores: {},
-      });
-    });
-    onPlay(level, practice);
-  }
   return (
     <main className="tutor-page">
       <div className="page-title">
@@ -117,7 +88,7 @@ export function Tutor({
           <p>Make the adventure work for your learner.</p>
         </div>
         <button className="button secondary" onClick={onClose}>
-          <Icon name="lock" size={16} /> Lock & return
+          <Icon name="lock" size={16} /> Sign out
         </button>
       </div>
       <div className="tutor-layout">
@@ -140,9 +111,9 @@ export function Tutor({
           <div className="local-note">
             <Icon name="shield" />
             <p>
-              Stored on this device.
+              Shared with your pilots.
               <br />
-              No accounts. No cloud.
+              Tutor-controlled access.
             </p>
           </div>
         </aside>
@@ -175,52 +146,14 @@ export function Tutor({
           )}
           {tab === "students" && (
             <>
-              <div className="panel">
-                <span className="eyebrow">Your next lesson</span>
-                <h2>
-                  {p
-                    ? `Ready when you are, ${p.name}.`
-                    : "Add your first pilot."}
-                </h2>
-                <p>
-                  Start a guided session, or practise just the maths together.
-                </p>
-                <div className="field-row">
-                  <label>
-                    Lesson length
-                    <select
-                      value={data.settings.sessionLength}
-                      onChange={(e) =>
-                        update(() => {
-                          data.settings.sessionLength = +e.target.value;
-                        })
-                      }
-                    >
-                      {[15, 30, 45, 60].map((n) => (
-                        <option key={n} value={n}>
-                          {n} minutes
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <div className="button-row">
-                    <button
-                      className="button primary"
-                      disabled={!p}
-                      onClick={() => play(false)}
-                    >
-                      Start lesson <Icon name="arrow" />
-                    </button>
-                    <button
-                      className="button secondary"
-                      disabled={!p}
-                      onClick={() => play(true)}
-                    >
-                      Questions only <Icon name="book" size={17} />
-                    </button>
-                  </div>
-                </div>
-              </div>
+              <LiveTutor />
+              <AccountTools
+                profile={p}
+                onSelect={(id) => {
+                  setSelected(id);
+                  data.selected = id;
+                }}
+              />
               <div className="panel">
                 <h2>Learner profile</h2>
                 {p && (
@@ -251,54 +184,8 @@ export function Tutor({
                         <b>{accuracy}%</b> first-try accuracy
                       </span>
                     </div>
-                    <button
-                      className="text-button danger"
-                      onClick={() => {
-                        if (
-                          confirm(
-                            `Delete ${p.name} and every associated attempt, session and saved flight? This cannot be undone.`,
-                          )
-                        )
-                          update(() => {
-                            deleteStudent(data, p.id);
-                            setSelected(data.selected);
-                          });
-                      }}
-                    >
-                      Delete this learner and all their data
-                    </button>
                   </>
                 )}
-              </div>
-              <div className="panel">
-                <h2>Add another pilot</h2>
-                <form
-                  className="field-row"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    if (!name.trim()) return;
-                    update(() => {
-                      const s = newProfile(name);
-                      data.profiles.push(s);
-                      data.selected = s.id;
-                      setSelected(s.id);
-                      setName("");
-                    });
-                  }}
-                >
-                  <label>
-                    First name or nickname
-                    <input
-                      value={name}
-                      onChange={(e) => setName(e.target.value)}
-                      maxLength={24}
-                      placeholder="e.g. Alex"
-                    />
-                  </label>
-                  <button className="button secondary" disabled={!name.trim()}>
-                    Add learner +
-                  </button>
-                </form>
               </div>
             </>
           )}
@@ -407,7 +294,32 @@ export function Tutor({
                 ))}
               </div>
               <div className="panel">
-                <h2>Difficulty & pace</h2>
+                <h2>Maths and flying difficulty</h2>
+                <p>
+                  Difficulty changes apply to the next mission. Saved flights
+                  retain their original difficulty. Locks and live pause apply
+                  immediately.
+                </p>
+                <label>
+                  Flying difficulty
+                  <select
+                    value={p.difficulty.flying ?? "challenge"}
+                    onChange={(e) =>
+                      update(() => {
+                        p.difficulty.flying = e.target.value as
+                          "training" | "standard" | "challenge";
+                      })
+                    }
+                  >
+                    <option value="training">
+                      Training · slower attacks, gentler bosses
+                    </option>
+                    <option value="standard">Standard</option>
+                    <option value="challenge">
+                      Challenge · faster attacks, stronger bosses
+                    </option>
+                  </select>
+                </label>
                 <div className="settings-grid">
                   <label>
                     Number range cap
@@ -659,6 +571,23 @@ export function Tutor({
               <div className="panel">
                 <h2>Comfort & accessibility</h2>
                 <div className="settings-grid">
+                  <label>
+                    Lesson length
+                    <select
+                      value={data.settings.sessionLength}
+                      onChange={(e) =>
+                        update(() => {
+                          data.settings.sessionLength = +e.target.value;
+                        })
+                      }
+                    >
+                      {[15, 30, 45, 60].map((n) => (
+                        <option value={n} key={n}>
+                          {n} minutes
+                        </option>
+                      ))}
+                    </select>
+                  </label>
                   <label className="toggle">
                     <input
                       type="checkbox"
@@ -681,7 +610,7 @@ export function Tutor({
                         })
                       }
                     />{" "}
-                    Offline read-aloud button
+                    On-device read-aloud button
                   </label>
                   <label>
                     Text size
@@ -730,73 +659,18 @@ export function Tutor({
                   </label>
                 </div>
                 <p className="muted">
-                  Read-aloud uses an installed offline English voice. Browser
-                  storage is separate on every device.
+                  Read-aloud uses an installed offline English voice.
+                  Preferences are shared at the start of each mission.
                 </p>
               </div>
               <div className="panel">
-                <h2>Change tutor PIN</h2>
-                <form
-                  className="field-row"
-                  onSubmit={async (e) => {
-                    e.preventDefault();
-                    if (!validPin(newPin)) {
-                      setNote("Choose a PIN with 4 to 6 digits.");
-                      return;
-                    }
-                    const s = salt();
-                    const h = await hashPin(newPin, s);
-                    update(() => {
-                      data.settings.salt = s;
-                      data.settings.pinHash = h;
-                      setNewPin("");
-                      setNote("Tutor PIN updated.");
-                    });
-                  }}
-                >
-                  <label>
-                    New PIN
-                    <input
-                      type="password"
-                      inputMode="numeric"
-                      value={newPin}
-                      onChange={(e) => setNewPin(e.target.value)}
-                      maxLength={6}
-                      autoComplete="new-password"
-                    />
-                  </label>
-                  <button className="button secondary">Update PIN</button>
-                </form>
-              </div>
-              <div className="panel danger-panel">
-                <h2>Delete all local data</h2>
+                <h2>Tutor access</h2>
                 <p>
-                  This removes every learner, report, saved flight and setting
-                  from this browser.
+                  Use your existing Tutor Assist email and password. Student
+                  PINs are managed under Pilots & lessons.
                 </p>
-                <button
-                  className="button danger-button"
-                  onClick={() => {
-                    if (
-                      confirm(
-                        "Permanently delete ALL Sky Numeracy data in this browser? This cannot be undone.",
-                      )
-                    ) {
-                      Object.assign(data, emptyData());
-                      onSave();
-                      onClose();
-                    }
-                  }}
-                >
-                  Delete all app data
-                </button>
               </div>
             </>
-          )}
-          {note && (
-            <p className="kind-message" role="status">
-              {note}
-            </p>
           )}
         </section>
       </div>

@@ -1,7 +1,7 @@
 import { pbkdf2 } from "@noble/hashes/pbkdf2.js";
 import { sha256 } from "@noble/hashes/sha2.js";
-// The tutor-requested default login. Only its salted derived hash is stored.
-// Apply this revision once; subsequent PIN changes in Settings stay intact.
+// Legacy browser-data migration only. The online app never uses this PIN to authorise access.
+// Keep the previous record shape so existing local profiles can still be imported.
 export const defaultTutorLogin = {
   salt: "78f06c760687a84f09b04dd7827820ad",
   pinHash: "e5179bafaba2b8e215c1f5de82a4a5eb490c2e9c8fe59b6bcddcb6e89a7619d0",

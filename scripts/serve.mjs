@@ -4,6 +4,7 @@ import path from "node:path";
 import os from "node:os";
 import { fileURLToPath } from "node:url";
 import { spawn } from "node:child_process";
+import handler from "../api/sky.ts";
 const root = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   "../dist",
@@ -23,6 +24,7 @@ const mime = {
   ".svg": "image/svg+xml",
 };
 const server = http.createServer((req, res) => {
+  if (req.url?.split("?")[0] === "/api/sky") { void handler(req, res); return; }
   if (!["GET", "HEAD"].includes(req.method)) {
     res.writeHead(405);
     res.end();
@@ -40,7 +42,7 @@ const server = http.createServer((req, res) => {
   }
   if (pathname === "/sky-health") {
     res.setHeader("Content-Type", "application/json");
-    res.end('{"game":"sky-numeracy","version":1}');
+    res.end('{"game":"sky-numeracy","version":2,"api":true}');
     return;
   }
   let target = path.resolve(root, "." + pathname);
@@ -79,7 +81,7 @@ server.on("error", (e) => {
         let b = "";
         r.on("data", (x) => (b += x));
         r.on("end", () => {
-          if (b.includes("sky-numeracy")) {
+          if (b.includes("sky-numeracy") && b.includes('"api":true')) {
             console.log(
               `Sky Numeracy is already running: http://localhost:${port}`,
             );

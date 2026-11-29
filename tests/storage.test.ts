@@ -94,7 +94,7 @@ test("PINs have salted derived hashes, reject wrong PINs and enforce input shape
   assert.notEqual(h, await hashPin("0000", a));
 });
 
-test("The configured tutor login accepts 110401 for fresh and existing installations", async () => {
+test("Legacy local PIN migration retains import compatibility; it is not online authentication", async () => {
   const fresh = emptyData();
   assert.equal(
     await hashPin("110401", fresh.settings.salt),

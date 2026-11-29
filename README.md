@@ -1,101 +1,118 @@
 # Sky Numeracy
 
-An original local browser arcade adventure for Australian Year 5 equation practice. Fifteen short missions, fifteen progressively harder boss encounters, three teaching modules, original generated pixel artwork, and a PIN-protected tutor console. There is no parent view.
+An Australian Year 5 maths flight game with 15 short missions, a progressively harder boss in every mission, original pixel artwork and live tutor control. No parent view.
 
-## Start playing
+## Sign in and teach
 
-Double-click **Launch Sky Numeracy.command** in this folder. Keep its Terminal window open while playing. The launcher opens **http://localhost:4173**. The production build is already included in `dist/`; playing does not require npm or internet downloads. Node.js 22.12 or later is required (Node 26 was used for validation).
+1. Open the configured game URL. Choose **Tutor sign-in** and use **thejussomaraj546@gmail.com** with your **existing Tutor Assist password**. The former local PIN `110401` does not unlock the online console.
+2. Under **Pilots & lessons**, create a nickname, unique username and six-digit PIN. Share those details with the student. Only the authorised tutor can create accounts.
+3. The student opens the same game URL on their tablet and signs in. They can start assigned, unlocked missions independently. **Enter cockpit** requests full-screen; unsupported browsers still fill the viewport.
+4. On your device, the live dashboard shows each pilot’s connection, mission, state, score, lives, ammo and recent first-try accuracy. **Pause** holds play until **Resume**. **End session** saves the flight and holds all new play until **Allow play**. The student cannot release these holds by refreshing or signing in again.
+5. Use **Mission assignments** for assignments, explicit locks, automatic progression and separate maths/flying settings. Difficulty changes affect the next mission; saved flights keep their original difficulty. Locks and tutor holds apply immediately.
+6. **Settings & access** controls lesson length (15/30/45/60 minutes), text, reduced motion, read-aloud and volumes. **Learning reports** retains skill/session reports, the latest 50 questions, CSV and Print / Save PDF.
 
-The tutor login PIN is **110401**. Use **Tutor console** to sign in; it is available before a learner is created. On first play, the child only needs a nickname. This update sets the requested PIN once on existing installations while preserving all learner data. Later PIN changes made in Settings are kept. Start with River Run. Use **Tutor console → Mission assignments** to assign individual missions or whole modules. An explicit lock overrides automatic progression.
+Students receive Level 1 by default. Two stars unlock the next mission unless explicitly locked. You can reset PINs, disable accounts and confirm permanent deletion under Pilots & lessons. Resetting a PIN or changing account access signs out existing student sessions.
 
-If macOS opens the launcher in an editor, use Terminal:
+Internet access is now required for authentication, shared progress and remote control. Closing the tutor dashboard does not stop independently permitted play. A backend disconnection freezes flight; reconnecting checks the authoritative tutor state before resuming. One active device per student is allowed, with a ten-second heartbeat and thirty-second lease.
 
-```sh
-cd '/Users/thejassomarajan/Documents/Tutoring/5th/math_games'
-npm start
-```
+## Play controls
 
-To stop the game server, press **Control+C** in its Terminal window. The launcher detects an already-running Sky Numeracy server on its port. If a different application occupies that port, use `SKY_PORT=4174 npm start`, then open the printed address.
+| Action | Computer               | Tablet                                  |
+| ------ | ---------------------- | --------------------------------------- |
+| Move   | Arrow keys / WASD      | Hold direction buttons, or drag the jet |
+| Shoot  | Hold Space / auto-fire | Hold FIRE / auto-fire                   |
+| Bomb   | B                      | BOMB button                             |
+| Pause  | Escape / Pause         | Pause button                            |
 
-## Play on a tablet
+The cockpit fills portrait and landscape screens. Buttons remain at least 48 pixels wide. Rotating, backgrounding, pausing or disconnecting clears held movement/fire inputs. Native browser full-screen requires the student's own button press and can always be exited.
 
-Start the launcher on the computer. Connect the tablet to the **same Wi-Fi** and open the tablet address printed in Terminal, such as `http://192.168.1.20:4173`.
+Each mission has two 45-second flight sectors followed by a three-question boss shield and battle. Thinking time is unlimited. A correct maths answer is the only source of ammunition. Wrong answers never cost lives or points; hints and worked examples provide fresh-number retries. All simulation stops during questions and pauses. Three lost lives restore checkpoint world state and score while retaining learning history.
 
-The computer and local connection must remain on. Internet access is not required. This is a local website, not a separately installed tablet application. A browser may ask for local-network access; the Mac firewall may need to allow the local server.
+**Flying presets**, relative to Standard:
 
-Progress is kept in the browser on the device used for play. A different device, browser, hostname or port has separate storage. Always use the same address for a learner. **Keep using localhost on the computer**, rather than switching between localhost and its numerical address. No device-to-device sync is implemented.
+| Preset              | Projectile speed | Attack intervals | Boss health |
+| ------------------- | ---------------- | ---------------- | ----------- |
+| Training            | 80%              | 125%             | 75%         |
+| Standard            | 100%             | 100%             | 100%        |
+| Challenge (default) | 125%             | 80%              | 130%        |
 
-## Teach with it
+Maths settings retain caps of 20/50/100/200, decimal eligibility, choices in Levels 1–2 and ammunition multipliers. Boss questions stay within assigned skills. Stars use first-try maths accuracy: three for at least 90% and two lives remaining, two for at least 70%, otherwise one.
 
-- **Lesson:** Tutor console → Pilots & lessons → choose 15, 30, 45 or 60 minutes → Start lesson. A five-minute warning appears; the session saves and stops at its end.
-- **Practice:** Choose “Questions only” in the tutor console, or “Practise just the maths” on a mission’s briefing. The shooter never advances in this mode.
-- **Assignments:** A new learner starts with Level 1. Two or three stars automatically assign the next mission, unless it is explicitly locked. Automatic progression can be disabled.
-- **Difficulty:** Set the number cap (20 / 50 / 100 / 200), decimal eligibility, multiple-choice eligibility for Levels 1–2 and ammunition capacity (0.5× to 2×). Turning decimals off makes Levels 4 and 14 unavailable until re-enabled.
-- **Reports:** View skill accuracy, response time, targeted misconception signals, scaffold use, sessions and the latest 50 answers. CSV downloads locally. “Print / Save PDF” opens the browser’s print dialog; choose Save as PDF.
-- **Privacy:** Only nicknames identify learners. There are no accounts, ads, analytics, external fonts, cloud saves or runtime internet calls. Data is stored in IndexedDB. Use the console’s confirmed deletion actions to erase a learner or all local app data. Clearing browser site data removes progress and any custom PIN; a fresh installation uses the configured default PIN again.
-- **Misconceptions:** Trap counts group wrong attempts by the template’s targeted misconception; they are teaching signals rather than a diagnosis of the student’s reasoning.
-- **Timing:** First-try accuracy counts the initial answer in each resupply question chain. Fresh-number retries remain part of that chain. Response-time averages total recorded attempt time per initial question, excluding time spent viewing a scaffold.
+## Installation and server configuration
 
-Tablet controls appear on touch-capable devices and at tablet/phone widths, including landscape layouts. Two fingers can move and shoot together; releasing a finger, cancelling a touch or pausing clears held inputs safely. Movement and firing buttons are disabled during maths questions.
+Use Node.js 22.12 or newer and run `npm ci`. The frontend is React/TypeScript/Vite; `/api/sky.ts` is a Node server endpoint. The frontend and endpoint must be served together. Opening `index.html` directly or serving only `dist` will not provide authentication.
 
-The PIN is stored as a salted PBKDF2-SHA256 hash. It is an interface safeguard on a shared device, not protection from someone with developer tools or access to the browser’s files.
+The existing Firebase project is **tutorassist-d1eda**, using Firebase Authentication and Realtime Database. Sky data lives under `/skyNumeracy`. Existing Tutor Assist room and tutor namespaces are retained. No Firestore or new Firebase project is needed.
 
-## Controls and gameplay
+Copy `.env.example` to `.env.local` for local use, or set these server-only environment variables in Vercel:
 
-| Action           | Computer                 | Touchscreen                                       |
-| ---------------- | ------------------------ | ------------------------------------------------- |
-| Move             | Arrow keys or W A S D    | Hold the on-screen arrow buttons, or drag the jet |
-| Fire             | Auto-fire, or hold Space | Hold FIRE, or leave auto-fire on                  |
-| Toggle auto-fire | Sidebar button           | Button below the playfield                        |
-| Energy bomb      | B or sidebar button      | Button below the playfield                        |
-| Pause / exit     | Escape or Pause button   | Pause button                                      |
+- `FIREBASE_SERVICE_ACCOUNT_JSON`: a Firebase Admin service-account JSON with access to this project's Authentication and Realtime Database. Never commit it, expose it in a browser or prefix it `VITE_`.
+- `FIREBASE_PROJECT_ID=tutorassist-d1eda`
+- `FIREBASE_DATABASE_URL=https://tutorassist-d1eda-default-rtdb.asia-southeast1.firebasedatabase.app`
+- `SKY_TUTOR_EMAIL=thejussomaraj546@gmail.com`
 
-A correct maths answer is the **only** way to obtain ammunition. All gameplay stops during questions, hints and worked examples. Wrong maths answers never remove lives or points. A correct response gives strategy feedback and a two-second take-off countdown.
-
-Each mission contains two 45-second flight sectors (90 seconds total), followed by a boss battle, plus unhurried thinking time. Default auto-fire asks a resupply question approximately every 45 seconds. Segment boundaries force questions even when ammunition is conserved. Shields, spread shots and bombs never grant ammunition. Fly through bonus rings; protect cargo planes for extra points.
-
-Three lost lives restore the last question checkpoint, including score, waves and power-ups. Learning attempts remain recorded. Restarting the application opens the saved mission from the last persisted checkpoint with a fresh question. Leaving a mission through its pause screen saves that exact position.
-
-Stars depend on **first-try maths accuracy**, not shooting speed: 3 stars require at least 90% accuracy and two lives remaining; 2 require at least 70%; other completions earn 1. Jets unlock at 0, 12 and 30 total stars.
-
-Every mission ends with a three-question boss shield and a boss battle. Boss health rises from 20 in Level 1 to 76 in Level 15; firing intervals shorten, bullets and movement become faster, fan attacks grow from three to seven projectiles, and aimed shots begin at Level 8. The three original boss designs are reused across the worlds with named, ranked encounters. Only Levels 5, 10 and 15 replace the module exit-ticket score. Tickets use eligible assigned skills. If addition/subtraction, division and story skills are all assigned, the ticket contains one of each; otherwise its three questions stay within assigned content. Exit-ticket reports count first-try correct answers out of three.
-
-## Accessibility
-
-Keyboard and multi-touch input, on-screen directional buttons plus FIRE, BOMB and AUTO-FIRE controls, large answer controls, adjustable text, non-colour cues, separate audio sliders, reduced motion and kind error feedback are included. Reduced motion stops decorative terrain scrolling and cloud movement. Read-aloud uses only locally installed English voices; if none exists, the game explains that it is unavailable without contacting a speech service.
-
-## Development
+Local development can use `GOOGLE_APPLICATION_CREDENTIALS` instead of inline service-account JSON. The server resolves the authorised email to its existing Firebase UID; knowing the email or the old local PIN does not grant tutor access. No live tutor password is stored in the source or environment configuration.
 
 ```sh
-npm ci
-npm run dev       # local development, including LAN access
-npm test          # maths, game rules, IndexedDB and PIN checks
-npm run build     # type-check and create dist/
-npm start         # serve the production build
+npm run dev       # frontend :4173 and secure API :4174; loads .env.local
+npm test          # maths, engine, input, storage and server validation
+npm run build     # browser/server type checks and production frontend
+npm start         # production frontend + API on :4173
 ```
 
-Development dependencies must be installed once with internet access. The completed production build and launcher do not download packages while playing.
+For `npm start`, load `.env.local` with `node --env-file=.env.local --import tsx scripts/serve.mjs`, or use **Launch Sky Numeracy.command**. Keep its Terminal open. A tablet on the same Wi-Fi can use the printed LAN URL; the computer and its internet connection must remain available. A hosted Vercel URL does not require that computer to stay on.
 
-- `src/math/engine.ts`: typed equation families, constrained generation, safe arithmetic expressions, adaptive selection and answer checking. No eval or dynamic executable template strings.
-- `src/data/templates.json`: 52 templates across 13 tracked skills, orientation/context variants, constraints, input eligibility and two verified fallbacks for each supported cap. Known factor ranges are configurable in template data. New variants of an existing family can be added without changing game code; a genuinely new equation family needs a typed solver and independent tests.
-- `src/data/levels.json`: themes, skill mapping, sector boundaries, wave cadence and event choices for all 15 levels.
-- `src/game/`: fixed-step simulation, versioned full-world checkpoints (including automatic migration of earlier four-minute flights), canvas rendering and original synthesised audio.
-- `src/components/`: maths/scaffold overlays, shooter interface and tutor console.
-- `src/storage.ts`: ordered IndexedDB writes and complete per-student deletion.
-- `scripts/refresh-fallbacks.ts`: rebuild stored fallbacks after changing template families. Run `node --import tsx scripts/refresh-fallbacks.ts`, then the tests and build.
+## Vercel rollout
 
-The Sky Numeracy requirements PDF controls the game and pedagogical behaviour. The browser platform, local delivery, all-module first release, exclusion of parent view and assignment-limited boss tickets are the user-approved changes. The supplied arcade screenshot and GitHub project were inspiration only; no source code, artwork or audio was copied from them. Curriculum codes are intentionally not claimed in the product.
+The source is prepared on `updates/sky-numeracy`; `main` is unchanged. Import the repository into Vercel with the repository root, Vite, build command `npm run build` and output `dist`. The root `api` function is deployed alongside the frontend; do not deploy `dist` alone. Set the server variables for the intended Preview/Production environments. Use a separate test backend for previews with untrusted code.
 
-## Deploy to Vercel later
+Before production:
 
-Import [thejas-somarajan/math_game](https://github.com/thejas-somarajan/math_game) into Vercel and use the repository root as the project directory. The included `vercel.json` selects **Vite**, runs **`npm run build`**, and publishes **`dist`**. No environment variables or backend service are required. See [Vercel's Vite guide](https://vercel.com/docs/frameworks/frontend/vite).
+1. Configure the server credential and confirm the existing tutor account is enabled for email/password sign-in. Do not change its password or enable anonymous Sky access.
+2. Deploy the merged database rules with `firebase deploy --only database --project tutorassist-d1eda`. This replaces the project's full ruleset, so review the merged rules first.
+3. Deploy the configured Vercel build and verify tutor sign-in, a test student, live pause and report sync before real lessons.
 
-Vercel serves the built website directly; the local launcher and `npm start` are for playing from your computer. Learner data remains in each browser's IndexedDB, so the hosted address has its own progress and tutor settings, separate from localhost.
+`database.rules.json` includes the older Tutor Assist rules plus Sky rules. The shared local Tutor Assist rules source has also been merged so its later deployments retain Sky access. To repeat the merge after reviewing shared changes:
 
-## Original art and audio
+```sh
+npm run rules:sync -- '../Interactive Learning'
+```
 
-All 22 PNG assets in `public/assets/` were generated with the built-in image generation tool: fifteen terrain scenes, title/hangar artwork, three jet designs, four drone/cargo designs, three pickup designs and three boss designs. Atlases contain multiple sprites. Exact prompts and filenames are saved in `public/assets/generation-prompts.json`. They are bundled into the build. The music and effects are original Web Audio synthesis; each mission has its own pitch/tempo/motif combination.
+The merge preserves unrelated namespaces and prevents new Sky custom-auth students from being treated as tutors by the older app's non-anonymous checks. It does not deploy live rules. Production credentials and a hosted deployment are not bundled with this source.
 
-## Verification
+## Local emulator demo and integration tests
 
-See `VALIDATION.md` for automated and browser checks and the hardware validation limits. There is no hosted deployment or backend service.
+For a one-command review, install Firebase CLI and Java 21+, then double-click **Launch Demo Sky Numeracy.command** or run `npm run demo`. It starts the emulators, seeds an emulator-only tutor and opens the production build. Create a test pilot in its console. Demo records disappear when the emulators stop. It never changes the existing Tutor Assist account.
+
+For development, start a **demo** project only:
+
+```sh
+npm run emulators
+```
+
+In another Terminal, configure `.env.local` with the four emulator variables shown in `.env.example`, using `https://demo-sky-numeracy.firebaseio.com` for the database URL. Then run:
+
+```sh
+FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 FIREBASE_DATABASE_EMULATOR_HOST=127.0.0.1:9000 npm run seed:emulator
+npm run dev
+```
+
+The seed prints an emulator-only tutor password. It never changes the real Tutor Assist account. Emulators bind to the local network to support a tablet demo; use this only on a trusted development network and never expose emulator ports publicly. For automated integration tests, stop the running emulators, then run `npm run test:cloud`; that command starts and cleans up its own demo emulators.
+
+## Progress, security and migration
+
+Student PINs use salted server-side scrypt hashes. Five failed login attempts trigger a five-minute cooldown. Firebase custom tokens identify student role, credential version and active device lease. Server endpoints authorise tutor actions; database rules deny student administration and cross-student access. Learning attempts are validated by template structure and arithmetic before persistence; repeated attempt IDs do not duplicate reports.
+
+Profiles, assignments, attempts, sessions, stars and versioned checkpoints sync through the shared backend. IndexedDB holds a cache and ordered unsent saves, and cannot grant access. PIN reset/disabling revokes current sessions. Confirmed deletion removes the Firebase student account, credentials and all associated Sky cloud records. Connected browsers remove revoked student caches; an offline browser cannot be remotely wiped until it reconnects.
+
+Existing browser-local profiles remain untouched. The tutor can create a new account and explicitly import a local profile into it before it starts playing. Original local records remain available after successful import. Checkpoint versions 1 and 2 migrate to version 3, preserving progress and adding world dimensions and mission difficulty.
+
+The console is a teaching access boundary, not a competitive anti-cheat system: flight score and life telemetry originate on the player's device. Mathematics, access, assignments and privileged writes are checked server-side.
+
+## Original content and verification
+
+All 22 PNG assets in `public/assets` are original generated artwork; production prompts are in `public/assets/generation-prompts.json`. Audio is original Web Audio synthesis. The provided arcade screenshot and repository informed the feel; no artwork or source was copied.
+
+The game retains 52 parameterised templates across 13 skills, all 15 missions and three teaching modules. The Sky Numeracy requirements and the user's approved changes govern behaviour. No unverified curriculum codes are displayed. Read-aloud uses an installed on-device English voice.
+
+See `VALIDATION.md` for automated checks, emulator coverage, browser observations and real-device limitations.

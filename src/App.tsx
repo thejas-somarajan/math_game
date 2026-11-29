@@ -1,9 +1,8 @@
 import { useEffect, useState } from "react";
 import levelData from "./data/levels.json";
-import type { AppData, Level, Profile } from "./types";
-import { isAvailable, newProfile } from "./types";
-import { readData, saveData } from "./storage";
-import { hashPin } from "./security";
+import type { Level } from "./types";
+import { isAvailable } from "./types";
+import { useCloud } from "./cloud/Cloud";
 import { audio } from "./game/audio";
 import { Game } from "./components/Game";
 import { Tutor } from "./components/Tutor";
@@ -30,28 +29,19 @@ const modules = [
   },
 ];
 export default function App() {
-  const [data, setData] = useState<AppData | null>(null),
-    [route, setRoute] = useState("missions"),
+  const cloud = useCloud();
+  const data = cloud.data;
+  const [route, setRoute] = useState(
+      cloud.identity.role === "tutor" ? "tutor" : "missions",
+    ),
     [module, setModule] = useState(1),
     [, rev] = useState(0),
     [modal, setModal] = useState(""),
     [selectedLevel, setSelectedLevel] = useState<Level | null>(null),
     [activeLevel, setActiveLevel] = useState<Level | null>(null),
     [practice, setPractice] = useState(false),
-    [name, setName] = useState(""),
-    [pin, setPin] = useState(""),
     [message, setMessage] = useState(""),
-    [busy, setBusy] = useState(false),
-    [storageError, setStorageError] = useState("");
-  useEffect(() => {
-    readData()
-      .then(setData)
-      .catch(() =>
-        setStorageError(
-          "Local storage is unavailable. Open this game in a regular browser window with storage enabled.",
-        ),
-      );
-  }, []);
+    [busy, setBusy] = useState(false);
   useEffect(() => {
     document.documentElement.style.fontSize = `${(data?.settings.textSize ?? 1) * 16}px`;
   }, [data?.settings.textSize]);
@@ -89,11 +79,7 @@ export default function App() {
   const save = () => {
     if (!data) return;
     rev((n) => n + 1);
-    void saveData(data).catch(() =>
-      setStorageError(
-        "Your browser could not save progress. Check available storage before continuing.",
-      ),
-    );
+    cloud.save();
   };
   const p =
     data?.profiles.find((p) => p.id === data.selected) ?? data?.profiles[0];
@@ -107,142 +93,148 @@ export default function App() {
   const totalStars = p ? Object.values(p.stars).reduce((a, b) => a + b, 0) : 0;
   const completed = p ? Object.keys(p.stars).length : 0;
   function tutor() {
-    setPin("");
-    setMessage("");
-    setModal("pin");
+    if (cloud.identity.role === "tutor") setRoute("tutor");
+  }
+  function fullscreen() {
+    if (!document.fullscreenElement)
+      void document.documentElement.requestFullscreen?.().catch(() => {});
+  }
+  async function launch(l: Level, onlyQuestions: boolean) {
+    if (!p || !isAvailable(p, l.id) || cloud.identity.role !== "student")
+      return;
+    fullscreen();
+    setBusy(true);
+    try {
+      await cloud.begin(l, onlyQuestions);
+      setActiveLevel(l);
+      setPractice(onlyQuestions);
+      setRoute("game");
+      setModal("");
+    } catch (e) {
+      setMessage((e as Error).message);
+      setSelectedLevel(l);
+      setModal("brief");
+    } finally {
+      setBusy(false);
+    }
   }
   function start(l: Level, onlyQuestions = false) {
-    if (!p) {
-      setSelectedLevel(l);
-      setPractice(onlyQuestions);
-      setModal("setup");
-      return;
-    }
-    if (!isAvailable(p, l.id)) {
-      setMessage("Your tutor can assign and unlock this mission.");
+    if (!p || cloud.identity.role !== "student") return;
+    if (
+      !cloud.connected ||
+      cloud.control?.paused ||
+      cloud.control?.playAllowed === false ||
+      !isAvailable(p, l.id)
+    ) {
+      setMessage(
+        !cloud.connected
+          ? "Reconnect to enter the cockpit."
+          : "Your tutor can allow play and unlock this mission.",
+      );
       setSelectedLevel(l);
       setModal("brief");
       return;
     }
     setSelectedLevel(l);
     setPractice(onlyQuestions);
-    if (!data!.settings.tutorial && !onlyQuestions) {
+    if (!data.settings.tutorial && !onlyQuestions) {
       setModal("tutorial");
       return;
     }
-    setActiveLevel(l);
-    setRoute("game");
-    setModal("");
+    void launch(l, onlyQuestions);
   }
-  async function setup(e: React.FormEvent) {
-    e.preventDefault();
-    if (!data || busy) return;
-    if (!name.trim()) {
-      setMessage("Give your pilot a first name or nickname.");
-      return;
-    }
-    setBusy(true);
-    try {
-      const profile = newProfile(name);
-      data.profiles.push(profile);
-      data.selected = profile.id;
-      save();
-      setModal("");
-      setPin("");
-      setMessage("");
-      if (selectedLevel) {
-        setModal(practice ? "" : "tutorial");
-        if (practice) {
-          setActiveLevel(selectedLevel);
-          setRoute("game");
-        }
-      } else setRoute("missions");
-    } finally {
-      setBusy(false);
-    }
-  }
-  async function unlock(e: React.FormEvent) {
-    e.preventDefault();
-    if (!data || busy) return;
-    setBusy(true);
-    if ((await hashPin(pin, data.settings.salt)) === data.settings.pinHash) {
-      setRoute("tutor");
-      setModal("");
-      setPin("");
-      setMessage("");
-    } else {
-      setMessage("That PIN doesn’t match. Try again.");
-      setPin("");
-    }
-    setBusy(false);
-  }
+  useEffect(() => {
+    if (route !== "game" && cloud.control && cloud.connected)
+      cloud.acknowledge(cloud.control.revision);
+  }, [route, cloud.control?.revision, cloud.connected]);
   const closeModal = () => {
     setModal("");
     setMessage("");
-    setPin("");
   };
-  if (!data)
-    return (
-      <div className="loading-screen">
-        <Icon name="plane" size={48} />
-        <h1>Sky Numeracy</h1>
-        <p>{storageError || "Preparing your adventure…"}</p>
-      </div>
-    );
   return (
     <div
       className={"app " + (data.settings.reducedMotion ? "reduced-motion" : "")}
     >
-      <header className="site-header">
-        <button
-          className="brand"
-          onClick={() => {
-            if (route !== "game") setRoute("missions");
-          }}
-          aria-label="Sky Numeracy home"
-        >
-          <span className="brand-mark">
-            <Icon name="plane" size={25} />
-          </span>
-          <span>
-            sky<span className="brand-light">numeracy</span>
-            <small>BIG THINKING. HIGH FLYING.</small>
-          </span>
-        </button>
-        <nav aria-label="Main navigation">
-          {[
-            ["missions", "Missions"],
-            ["hangar", "The hangar"],
-            ["manual", "Flight manual"],
-          ].map(([id, label]) => (
-            <button
-              key={id}
-              className={route === id ? "active" : ""}
-              disabled={route === "game"}
-              onClick={() => setRoute(id)}
-            >
-              {label}
-              {route === id && <i />}
-            </button>
-          ))}
-        </nav>
-        <div className="header-right">
-          <span className="offline-label">
-            <i /> Offline ready
-          </span>
+      {route !== "game" && (
+        <header className="site-header">
           <button
-            className="tutor-button"
-            onClick={tutor}
-            disabled={route === "game"}
+            className="brand"
+            onClick={() => {
+              if (route !== "game") setRoute("missions");
+            }}
+            aria-label="Sky Numeracy home"
           >
-            <Icon name="settings" size={17} /> Tutor console{" "}
-            <Icon name="lock" size={12} />
+            <span className="brand-mark">
+              <Icon name="plane" size={25} />
+            </span>
+            <span>
+              sky<span className="brand-light">numeracy</span>
+              <small>BIG THINKING. HIGH FLYING.</small>
+            </span>
           </button>
-          <div className="avatar" title={p?.name || "New pilot"}>
-            {p?.name?.[0]?.toUpperCase() || "✦"}
+          <nav aria-label="Main navigation">
+            {[
+              ["missions", "Missions"],
+              ["hangar", "The hangar"],
+              ["manual", "Flight manual"],
+            ].map(([id, label]) => (
+              <button
+                key={id}
+                className={route === id ? "active" : ""}
+                disabled={route === "game"}
+                onClick={() => setRoute(id)}
+              >
+                {label}
+                {route === id && <i />}
+              </button>
+            ))}
+          </nav>
+          <div className="header-right">
+            <span className="offline-label">
+              <i />{" "}
+              {cloud.demo
+                ? "Local demo"
+                : cloud.connected
+                  ? "Connected"
+                  : "Connecting"}
+            </span>
+            {cloud.identity.role === "tutor" && (
+              <button
+                className="tutor-button"
+                onClick={tutor}
+                disabled={route === "game"}
+              >
+                <Icon name="settings" size={17} /> Tutor console{" "}
+                <Icon name="lock" size={12} />
+              </button>
+            )}
+            <button className="text-button" onClick={() => void cloud.logout()}>
+              Sign out
+            </button>
+            <div className="avatar" title={p?.name || "New pilot"}>
+              {p?.name?.[0]?.toUpperCase() || "✦"}
+            </div>
           </div>
-        </div>
-      </header>
+        </header>
+      )}
+      {route !== "game" && cloud.error && (
+        <p className="connection-banner" role="alert">
+          {cloud.error}
+        </p>
+      )}
+      {route !== "game" &&
+        cloud.identity.role === "student" &&
+        (!cloud.connected ||
+          cloud.control?.paused ||
+          cloud.control?.playAllowed === false) && (
+          <p className="connection-banner" role="status">
+            {!cloud.connected
+              ? "Connecting to mission control…"
+              : cloud.control?.playAllowed === false
+                ? "Your tutor has ended play. Your progress is saved."
+                : "Your tutor has paused play. Please wait."}
+          </p>
+        )}
       {route === "game" && p && activeLevel ? (
         <Game
           key={p.id + ":" + activeLevel.id + ":" + practice}
@@ -250,19 +242,18 @@ export default function App() {
           profile={p}
           level={activeLevel}
           practice={practice}
-          onSave={save}
+          onSave={cloud.saveFlight}
           onExit={() => setRoute("missions")}
         />
-      ) : route === "tutor" ? (
+      ) : route === "tutor" && cloud.identity.role === "tutor" ? (
         <Tutor
           data={data}
           levels={levels}
           onSave={save}
           onClose={() => {
-            setRoute("missions");
+            void cloud.logout();
             setSelectedLevel(null);
           }}
-          onPlay={(l, pr) => start(l, pr)}
         />
       ) : route === "hangar" ? (
         <main className="page-content">
@@ -626,7 +617,7 @@ export default function App() {
             <div>
               <Icon name="shield" size={20} />
               <span>
-                <strong>Made for learning.</strong> No ads, no accounts, just
+                <strong>Made for learning.</strong> No ads. Tutor-guided
                 adventure.
               </span>
             </div>
@@ -645,7 +636,7 @@ export default function App() {
           </span>
           <div>
             <span className="offline-label">
-              <i /> All progress stays on this device
+              <i /> Progress synced with your tutor
             </span>
             <button
               onClick={() => {
@@ -682,69 +673,7 @@ export default function App() {
             >
               <Icon name="close" />
             </button>
-            {modal === "setup" ? (
-              <>
-                <span className="modal-emblem">
-                  <Icon name="plane" size={28} />
-                </span>
-                <span className="eyebrow">Before the first adventure</span>
-                <h2 id="modal-title">Meet your new pilot.</h2>
-                <p>Choose a nickname and get ready to fly.</p>
-                <form onSubmit={setup}>
-                  <label>
-                    Pilot’s first name or nickname
-                    <input
-                      autoFocus
-                      value={name}
-                      onChange={(e) => setName(e.target.value)}
-                      maxLength={24}
-                      placeholder="e.g. Alex"
-                      required
-                    />
-                  </label>
-                  {message && <p className="kind-message">{message}</p>}
-                  <button className="button primary full" disabled={busy}>
-                    {busy ? "Preparing your pilot…" : "Prepare for take-off"}
-                    <Icon name="arrow" />
-                  </button>
-                </form>
-                <p className="modal-foot">
-                  Only a nickname is saved. Tutor settings have a separate
-                  login.
-                </p>
-              </>
-            ) : modal === "pin" ? (
-              <>
-                <span className="modal-emblem">
-                  <Icon name="lock" size={25} />
-                </span>
-                <span className="eyebrow">Just for the grown-up in charge</span>
-                <h2 id="modal-title">Welcome, tutor.</h2>
-                <p>
-                  Enter your PIN to manage missions and see learning progress.
-                </p>
-                <form onSubmit={unlock}>
-                  <label>
-                    Tutor PIN
-                    <input
-                      autoFocus
-                      type="password"
-                      inputMode="numeric"
-                      value={pin}
-                      onChange={(e) => setPin(e.target.value)}
-                      maxLength={6}
-                      autoComplete="current-password"
-                      required
-                    />
-                  </label>
-                  {message && <p className="kind-message">{message}</p>}
-                  <button className="button primary full" disabled={busy}>
-                    {busy ? "Checking…" : "Open tutor console"}
-                    <Icon name="arrow" />
-                  </button>
-                </form>
-              </>
-            ) : modal === "tutorial" ? (
+            {modal === "tutorial" ? (
               <>
                 <span className="modal-emblem">
                   <Icon name="plane" size={30} />
@@ -779,12 +708,10 @@ export default function App() {
                   onClick={() => {
                     data.settings.tutorial = true;
                     save();
-                    setActiveLevel(selectedLevel ?? next);
-                    setRoute("game");
-                    setModal("");
+                    void launch(selectedLevel ?? next, practice);
                   }}
                 >
-                  I’m ready. Let’s fly! <Icon name="arrow" />
+                  Enter cockpit <Icon name="arrow" />
                 </button>
               </>
             ) : selectedLevel ? (
@@ -806,6 +733,11 @@ export default function App() {
                 <p>
                   {selectedLevel.skill}. {selectedLevel.subtitle}
                 </p>
+                {message && (
+                  <p className="kind-message" role="status">
+                    {message}
+                  </p>
+                )}
                 <div className="brief-facts">
                   <span>
                     <Icon name="plane" size={16} /> {selectedLevel.duration}{" "}
@@ -820,14 +752,20 @@ export default function App() {
                     Take your time to think
                   </span>
                 </div>
-                {(!p && selectedLevel.id === 1) ||
-                (p && isAvailable(p, selectedLevel.id)) ? (
+                {p && isAvailable(p, selectedLevel.id) ? (
                   <>
                     <button
                       className="button primary full"
+                      disabled={
+                        busy ||
+                        !cloud.connected ||
+                        cloud.control?.paused ||
+                        cloud.control?.playAllowed === false
+                      }
                       onClick={() => start(selectedLevel)}
                     >
-                      Launch mission <Icon name="arrow" />
+                      {busy ? "Connecting…" : "Enter cockpit"}{" "}
+                      <Icon name="plane" />
                     </button>
                     <button
                       className="text-button centered"
@@ -849,11 +787,6 @@ export default function App() {
               </>
             ) : null}
           </section>
-        </div>
-      )}
-      {storageError && (
-        <div className="storage-error" role="alert">
-          {storageError}
         </div>
       )}
     </div>

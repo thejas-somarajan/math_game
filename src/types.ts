@@ -1,4 +1,5 @@
 export type Difficulty = {
+  flying?: "training" | "standard" | "challenge";
   choices: boolean;
   cap: number;
   decimals: boolean;
@@ -31,6 +32,11 @@ export type Attempt = {
   scaffold: string;
   timeMs: number;
   timestamp: number;
+  proof?: {
+    left: import("./math/engine").Expr;
+    right: import("./math/engine").Expr;
+    prompt: string;
+  };
   exitTicket?: number;
 };
 export type Session = {
@@ -40,7 +46,7 @@ export type Session = {
   endedAt?: number;
   duration: number;
   levels: number[];
-  results: { level: number; stars: number }[];
+  results: { level: number; stars: number; runId?: string }[];
   practice: boolean;
   exitScores: Record<string, number>;
 };
@@ -105,7 +111,7 @@ export const newProfile = (name: string): Profile => ({
   assigned: [1],
   locks: {},
   stars: {},
-  difficulty: { ...defaultDifficulty },
+  difficulty: { ...defaultDifficulty, flying: "challenge" },
   autoProgress: true,
   jet: 0,
 });

@@ -63,6 +63,7 @@ export function QuestionPanel({
       scaffold: !correct ? q.template.scaffold : "",
       timeMs,
       timestamp: Date.now(),
+      proof: { left: q.left, right: q.right, prompt: q.prompt },
     });
     if (!correct) {
       if (game.wrong >= 2) {

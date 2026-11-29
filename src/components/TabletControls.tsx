@@ -22,6 +22,18 @@ export function TabletControls({
       onReset();
     }
   }, [enabled]);
+  useEffect(() => {
+    const clear = () => {
+      setPressed({});
+      onReset();
+    };
+    window.addEventListener("resize", clear);
+    window.addEventListener("blur", clear);
+    return () => {
+      window.removeEventListener("resize", clear);
+      window.removeEventListener("blur", clear);
+    };
+  }, []);
   function release(e: React.PointerEvent<HTMLButtonElement>) {
     onHeld("touch:" + e.pointerId, undefined);
     setPressed((s) => {
