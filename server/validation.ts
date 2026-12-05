@@ -39,7 +39,7 @@ export function cleanProfile(raw: Profile, id: string, old?: Profile): Profile {
     typeof d.choices !== "boolean"
   )
     throw Error("Invalid maths settings.");
-  if (!["training", "standard", "challenge"].includes(d.flying ?? "challenge"))
+  if (!["training", "standard", "challenge", "ace"].includes(d.flying ?? "challenge"))
     throw Error("Invalid flying difficulty.");
   const assigned = [...new Set(raw.assigned || [])].filter(
     (x) => Number.isInteger(x) && x >= 1 && x <= 15,

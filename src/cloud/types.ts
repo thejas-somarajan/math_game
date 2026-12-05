@@ -23,6 +23,38 @@ export type Presence = {
   boss: boolean;
   leaseId: string;
 };
+/** Second-by-second flight state, written by the student to skyNumeracy/live/$uid. */
+export type LiveState = {
+  at: number;
+  level: number;
+  phase: string;
+  practice: boolean;
+  flying: string;
+  score: number;
+  lives: number;
+  ammo: number;
+  capacity: number;
+  shield: boolean;
+  bombs: number;
+  segment: number;
+  segments: number;
+  progress: number;
+  boss: boolean;
+  bossHp: number;
+  bossMax: number;
+  question: string;
+  tries: number;
+  thinkingMs: number;
+  hits: number;
+  auto: boolean;
+};
+export const messageKinds = ["note", "life", "shield"] as const;
+export type TutorMessage = {
+  id: string;
+  kind: (typeof messageKinds)[number];
+  text: string;
+  at: number;
+};
 export type StudentAccount = {
   ownerUid: string;
   username: string;
@@ -32,6 +64,7 @@ export type StudentAccount = {
   control: Control;
   ack?: { revision: number; at: number };
   presence?: Presence;
+  message?: TutorMessage;
 };
 export type Learning = {
   attempts?: Record<string, AppData["attempts"][number]>;

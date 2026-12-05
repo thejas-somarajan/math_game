@@ -296,9 +296,9 @@ export function Tutor({
               <div className="panel">
                 <h2>Maths and flying difficulty</h2>
                 <p>
-                  Difficulty changes apply to the next mission. Saved flights
-                  retain their original difficulty. Locks and live pause apply
-                  immediately.
+                  Flying difficulty applies immediately, including to a flight
+                  in progress. Maths changes apply to the next mission. Locks
+                  and live pause apply immediately.
                 </p>
                 <label>
                   Flying difficulty
@@ -307,7 +307,7 @@ export function Tutor({
                     onChange={(e) =>
                       update(() => {
                         p.difficulty.flying = e.target.value as
-                          "training" | "standard" | "challenge";
+                          "training" | "standard" | "challenge" | "ace";
                       })
                     }
                   >
@@ -316,7 +316,10 @@ export function Tutor({
                     </option>
                     <option value="standard">Standard</option>
                     <option value="challenge">
-                      Challenge · faster attacks, stronger bosses
+                      Challenge · bigger waves, faster attacks, raging bosses
+                    </option>
+                    <option value="ace">
+                      Ace · armoured swarms, rapid fire, toughest bosses
                     </option>
                   </select>
                 </label>

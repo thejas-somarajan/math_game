@@ -534,3 +534,147 @@
   font-size: 0.875rem;
   letter-spacing: 0.04em;
 }
+/* Live mission control: second-by-second pilot view */
+.live-card-alert {
+  border-color: #e0a23a;
+  box-shadow: 0 0 0 3px #f6d48f66;
+}
+.live-alert {
+  margin: 12px 0 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: #fff0c4;
+  color: #5c3d08;
+  font-weight: 600;
+}
+.live-flight {
+  margin-top: 16px;
+  display: grid;
+  gap: 8px;
+}
+.live-bar-label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.875rem;
+}
+.live-bar {
+  height: 10px;
+  border-radius: 6px;
+  background: #dbe7e5;
+  overflow: hidden;
+}
+.live-bar i {
+  display: block;
+  height: 100%;
+  background: #2f8f78;
+  transition: width 0.8s linear;
+}
+.live-bar.boss i {
+  background: #c4523d;
+}
+.live-question {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #fff;
+  border: 1px solid #cfe0df;
+}
+.live-question b {
+  font-size: 1.15rem;
+  font-variant-numeric: tabular-nums;
+}
+.live-question span,
+.live-question small {
+  font-size: 0.8rem;
+  color: #5a6f6c;
+}
+.live-answers {
+  margin: 0 0 16px;
+  font-size: 0.85rem;
+}
+.live-answers summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.live-answers ul {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0 0;
+  display: grid;
+  gap: 4px;
+}
+.live-answers li {
+  display: grid;
+  grid-template-columns: 18px 1fr auto;
+  gap: 8px;
+  align-items: baseline;
+}
+.live-answers li.good > span:first-child {
+  color: #176151;
+}
+.live-answers li.bad > span:first-child {
+  color: #b23b25;
+}
+.live-answers li > span:last-child {
+  color: #5a6f6c;
+}
+.live-field {
+  display: grid;
+  gap: 6px;
+  margin: 14px 0;
+  font-size: 0.875rem;
+}
+.live-field select {
+  min-height: 44px;
+}
+.live-message {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+  margin-top: 14px;
+}
+.live-message input {
+  min-height: 48px;
+}
+.live-quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+.chip-button {
+  border: 1px solid #cfe0df;
+  background: #fff;
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-size: 0.8rem;
+  min-height: 36px;
+  cursor: pointer;
+}
+.chip-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.tutor-message {
+  position: fixed;
+  top: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 300;
+  width: min(92vw, 460px);
+  padding: 16px 20px;
+  border-radius: 14px;
+  background: #fffaf0;
+  border: 2px solid #e0a23a;
+  box-shadow: 0 10px 40px #0003;
+  display: grid;
+  gap: 8px;
+  text-align: center;
+}
+.tutor-message p {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 600;
+  color: #3b2a0c;
+}

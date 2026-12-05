@@ -1,5 +1,5 @@
 export type Difficulty = {
-  flying?: "training" | "standard" | "challenge";
+  flying?: "training" | "standard" | "challenge" | "ace";
   choices: boolean;
   cap: number;
   decimals: boolean;

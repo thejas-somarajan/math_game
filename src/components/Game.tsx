@@ -1,7 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import type { AppData, Attempt, Level, Profile, Session } from "../types";
 import { award, isAvailable, rating, uid } from "../types";
-import { Controller, type Snapshot } from "../game/controller";
+import {
+  Controller,
+  flyingSettings,
+  type FlyingPreset,
+  type Snapshot,
+} from "../game/controller";
 import { Renderer } from "../game/renderer";
 import { audio } from "../game/audio";
 import { QuestionPanel } from "./QuestionPanel";
@@ -30,7 +35,12 @@ export function Game({
   onExit: () => void;
 }) {
   const cloud = useCloud();
+  const cloudRef = useRef(cloud);
+  cloudRef.current = cloud;
   const handledEnd = useRef(-1);
+  const tutorMessage = cloud.accounts[profile.id]?.message;
+  // Boosts already sent before this flight started are not replayed.
+  const handledMessage = useRef(tutorMessage?.id ?? "");
   const stage = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null),
     controller = useRef<Controller | null>(null),
@@ -180,6 +190,35 @@ export function Game({
       }
       renderer.draw(engine, data.settings.reducedMotion, profile.jet);
       if (now - lastRefresh > 100) {
+        const q =
+          engine.phase === "question" ||
+          (engine.phase === "paused" && engine.resumePhase === "question");
+        cloudRef.current.publishLive({
+          level: level.id,
+          phase: engine.stopped ? "ended" : engine.phase,
+          practice,
+          flying: engine.difficulty.flying ?? "standard",
+          score: engine.w.score,
+          lives: engine.w.lives,
+          ammo: engine.w.ammo,
+          capacity: engine.capacity,
+          shield: engine.w.shield > 0,
+          bombs: engine.w.bombs,
+          segment: engine.w.segment,
+          segments: level.segments.length,
+          progress: Math.round(engine.progress * 100) / 100,
+          boss: engine.w.bossActive,
+          bossHp: Math.max(0, engine.w.bossHp),
+          bossMax: engine.w.bossMaxHp,
+          question: q ? engine.question.equation.slice(0, 160) : "",
+          tries: q ? engine.wrong : 0,
+          // Rounded to 5 s so an idle question does not stream every frame.
+          thinkingMs: q
+            ? Math.floor((Date.now() - engine.questionStart) / 5000) * 5000
+            : 0,
+          hits: engine.hits,
+          auto: engine.auto,
+        });
         cloud.telemetry({
           level: level.id,
           phase: engine.phase,
@@ -279,6 +318,7 @@ export function Game({
       }
       engine.stopped = true;
       resetInput();
+      cloudRef.current.publishLive(null);
       cloud.telemetry({
         level: 0,
         phase: "missions",
@@ -325,6 +365,30 @@ export function Game({
     profile.assigned.join(","),
     profile.locks[level.id],
   ]);
+  // Tutor changes flying difficulty: apply to the flight in progress.
+  const liveFlying = profile.difficulty.flying,
+    flyingSeen = useRef(false);
+  useEffect(() => {
+    const engine = controller.current;
+    if (engine && liveFlying && liveFlying in flyingSettings) {
+      const before = engine.difficulty.flying;
+      engine.setFlying(liveFlying as FlyingPreset);
+      if (flyingSeen.current && before !== liveFlying)
+        setNotice(
+          `Your tutor set flying difficulty to ${liveFlying[0].toUpperCase() + liveFlying.slice(1)}.`,
+        );
+    }
+    flyingSeen.current = true;
+  }, [liveFlying]);
+  // Tutor boosts: extra life or shield.
+  useEffect(() => {
+    const engine = controller.current;
+    if (!engine || !tutorMessage || tutorMessage.id === handledMessage.current)
+      return;
+    handledMessage.current = tutorMessage.id;
+    if (tutorMessage.kind === "life" || tutorMessage.kind === "shield")
+      engine.boost(tutorMessage.kind);
+  }, [tutorMessage?.id]);
   function leave() {
     const s = sessionRef.current;
     if (s && !s.endedAt) s.endedAt = Date.now();

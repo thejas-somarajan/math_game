@@ -29,6 +29,7 @@ import {
   onDisconnect,
   onValue,
   ref,
+  remove,
   serverTimestamp,
   set,
   type Database,
@@ -42,6 +43,8 @@ import {
   hydrateSession,
   type Control,
   type Learning,
+  type LiveState,
+  type TutorMessage,
   type Presence,
   type StudentAccount,
 } from "./types";
@@ -69,6 +72,17 @@ type Context = {
   request: (body: Record<string, unknown>) => Promise<any>;
   logout: () => Promise<void>;
   telemetry: (p: Omit<Presence, "at" | "online" | "leaseId">) => void;
+  /** Student: publish second-by-second flight state (throttled). null clears it. */
+  publishLive: (s: Omit<LiveState, "at"> | null) => void;
+  /** Tutor: live flight state per student. */
+  live: Record<string, LiveState>;
+  /** Server-aligned clock in milliseconds. */
+  serverNow: () => number;
+  sendMessage: (
+    id: string,
+    kind: TutorMessage["kind"],
+    text?: string,
+  ) => Promise<void>;
   acknowledge: (revision: number) => void;
 };
 const CloudContext = createContext<Context | null>(null);
@@ -130,7 +144,8 @@ export function CloudProvider({ children }: { children: ReactNode }) {
     [accounts, setAccounts] = useState<Record<string, StudentAccount>>({}),
     [connected, setConnected] = useState(false),
     [, render] = useState(0),
-    [legacy, setLegacy] = useState<AppData | null>(null);
+    [legacy, setLegacy] = useState<AppData | null>(null),
+    [live, setLive] = useState<Record<string, LiveState>>({});
   const data = useRef(emptyData()),
     active = useRef<{
       key: string;
@@ -152,6 +167,12 @@ export function CloudProvider({ children }: { children: ReactNode }) {
     queue = useRef(Promise.resolve()),
     nativeConnected = useRef(false),
     clockOffset = useRef(0),
+    liveState = useRef<{
+      last: number;
+      sent: string;
+      pending: Omit<LiveState, "at"> | null;
+      timer?: ReturnType<typeof setTimeout>;
+    }>({ last: 0, sent: "", pending: null }),
     currentIdentity = useRef<Identity | null>(null);
   currentIdentity.current = identity;
   const request = (body: Record<string, unknown>) =>
@@ -371,6 +392,15 @@ export function CloudProvider({ children }: { children: ReactNode }) {
         denied,
       ),
     );
+    if (id.role === "tutor")
+      stops.push(
+        onValue(
+          ref(db, "skyNumeracy/live"),
+          (snap) => setLive(snap.val() || {}),
+          // Older deployed rules lack this path; keep the rest of the console working.
+          () => setLive({}),
+        ),
+      );
     const settingsOwner = id.role === "tutor" ? id.uid : undefined;
     // Student settings are copied from the owner's shared preferences by the API at mission start.
     if (settingsOwner)
@@ -460,6 +490,10 @@ export function CloudProvider({ children }: { children: ReactNode }) {
                 leaseId: id.leaseId,
               })
               .catch(denied);
+            // Clear the live flight feed if the tablet drops off.
+            void onDisconnect(ref(db, `skyNumeracy/live/${id.uid}`))
+              .remove()
+              .catch(() => {});
           }
           void beat();
         }
@@ -618,9 +652,40 @@ export function CloudProvider({ children }: { children: ReactNode }) {
     if (!services) return;
     if (identity?.role === "student") {
       await flush();
+      await remove(ref(services.db, `skyNumeracy/live/${identity.uid}`)).catch(
+        () => {},
+      );
       await request({ action: "logout" }).catch(() => {});
     }
     await signOut(services.auth);
+  }
+  function publishLive(state: Omit<LiveState, "at"> | null) {
+    const l = liveState.current;
+    l.pending = state;
+    // Called from the game loop with a possibly stale closure: read live connection state.
+    if (!services || identity?.role !== "student" || !nativeConnected.current)
+      return;
+    const write = () => {
+      l.timer = undefined;
+      const next = l.pending,
+        key = JSON.stringify(next);
+      if (key === l.sent) return;
+      l.sent = key;
+      l.last = Date.now();
+      const target = ref(services.db, `skyNumeracy/live/${identity.uid}`);
+      // The live feed is best-effort: never interrupt flight if it is rejected.
+      void (
+        next ? set(target, { ...next, at: serverTimestamp() }) : remove(target)
+      ).catch(() => {
+        l.sent = "";
+      });
+    };
+    if (l.timer) return;
+    // Up to ~1 update per second; phase changes and clears go out at once.
+    const urgent =
+      !state || JSON.parse(l.sent || "null")?.phase !== state.phase;
+    const wait = urgent ? 0 : Math.max(0, 900 - (Date.now() - l.last));
+    l.timer = setTimeout(write, wait);
   }
   if (!identity || !ready)
     return (
@@ -651,6 +716,12 @@ export function CloudProvider({ children }: { children: ReactNode }) {
     telemetry: (p) => {
       presence.current = p;
     },
+    publishLive,
+    live,
+    serverNow: () => Date.now() + clockOffset.current,
+    sendMessage: async (id, kind, text = "") => {
+      await request({ action: "message", id, kind, text });
+    },
     acknowledge: (revision) => {
       if (identity.role === "student" && services && connected)
         void set(ref(services.db, `skyNumeracy/students/${identity.uid}/ack`), {
@@ -660,7 +731,44 @@ export function CloudProvider({ children }: { children: ReactNode }) {
     },
   };
   return (
-    <CloudContext.Provider value={context}>{children}</CloudContext.Provider>
+    <CloudContext.Provider value={context}>
+      {children}
+      {identity.role === "student" && (
+        <TutorMessageBanner message={accounts[identity.uid]?.message} />
+      )}
+    </CloudContext.Provider>
+  );
+}
+/** Shows each new tutor message once. Messages present at sign-in are not replayed. */
+function TutorMessageBanner({ message }: { message?: TutorMessage }) {
+  const seen = useRef<string | null>(null),
+    [shown, setShown] = useState<TutorMessage | null>(null);
+  useEffect(() => {
+    if (seen.current === null) {
+      seen.current = message?.id ?? "";
+      return;
+    }
+    if (!message || message.id === seen.current) return;
+    seen.current = message.id;
+    setShown(message);
+    const t = setTimeout(() => setShown(null), 12000);
+    return () => clearTimeout(t);
+  }, [message?.id]);
+  if (!shown) return null;
+  return (
+    <div className="tutor-message" role="alert">
+      <span className="eyebrow">
+        {shown.kind === "life"
+          ? "Extra life from your tutor"
+          : shown.kind === "shield"
+            ? "Shield from your tutor"
+            : "Message from your tutor"}
+      </span>
+      <p>{shown.text}</p>
+      <button className="button secondary" onClick={() => setShown(null)}>
+        Got it
+      </button>
+    </div>
   );
 }
 function Login({

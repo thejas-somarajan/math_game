@@ -7,7 +7,7 @@ An Australian Year 5 maths flight game with 15 short missions, a progressively h
 1. Open the configured game URL. Choose **Tutor sign-in** and use **thejussomaraj546@gmail.com** with your **existing Tutor Assist password**. The former local PIN `110401` does not unlock the online console.
 2. Under **Pilots & lessons**, create a nickname, unique username and six-digit PIN. Share those details with the student. Only the authorised tutor can create accounts.
 3. The student opens the same game URL on their tablet and signs in. They can start assigned, unlocked missions independently. **Enter cockpit** requests full-screen; unsupported browsers still fill the viewport.
-4. On your device, the live dashboard shows each pilot’s connection, mission, state, score, lives, ammo and recent first-try accuracy. **Pause** holds play until **Resume**. **End session** saves the flight and holds all new play until **Allow play**. The student cannot release these holds by refreshing or signing in again.
+4. On your device, the live dashboard updates about once a second with each pilot’s connection, mission and sector progress (or boss health), state, score, lives, shield, ammo, hits taken, the exact question on screen with wrong tries and thinking time, the latest five answers and recent first-try accuracy. A card turns amber when a pilot is stuck (two wrong tries or 90 seconds on a question) or down to the last life. **Pause** holds play until **Resume**. **End session** saves the flight and holds all new play until **Allow play**. The student cannot release these holds by refreshing or signing in again. From the same card you can change flying difficulty mid-flight, send **+ Extra life** or a ten-second **Shield**, and send a typed or quick message that appears on the student’s screen.
 5. Use **Mission assignments** for assignments, explicit locks, automatic progression and separate maths/flying settings. Difficulty changes affect the next mission; saved flights keep their original difficulty. Locks and tutor holds apply immediately.
 6. **Settings & access** controls lesson length (15/30/45/60 minutes), text, reduced motion, read-aloud and volumes. **Learning reports** retains skill/session reports, the latest 50 questions, CSV and Print / Save PDF.
 
@@ -30,11 +30,14 @@ Each mission has two 45-second flight sectors followed by a three-question boss 
 
 **Flying presets**, relative to Standard:
 
-| Preset              | Projectile speed | Attack intervals | Boss health |
-| ------------------- | ---------------- | ---------------- | ----------- |
-| Training            | 80%              | 125%             | 75%         |
-| Standard            | 100%             | 100%             | 100%        |
-| Challenge (default) | 125%             | 80%              | 130%        |
+| Preset              | Projectile speed | Attack intervals | Boss health | Extra enemies / wave | Enemy armour | Pickups       |
+| ------------------- | ---------------- | ---------------- | ----------- | -------------------- | ------------ | ------------- |
+| Training            | 80%              | 125%             | 75%         | 0                    | —            | 1 in 4 kills  |
+| Standard            | 100%             | 100%             | 100%        | 0                    | —            | 1 in 4 kills  |
+| Challenge (default) | 140%             | 70%              | 160%        | +1                   | —            | 1 in 5 kills  |
+| Ace                 | 165%             | 55%              | 210%        | +2                   | +1 hit       | 1 in 7 kills  |
+
+On every preset, waves grow and speed up in later sectors, and bosses enrage below half health (faster fire, two extra bullets and aimed shots). Challenge and Ace also add weaving fighters and shorter recovery time after a hit. Flying difficulty changes now apply immediately, including to a flight in progress.
 
 Maths settings retain caps of 20/50/100/200, decimal eligibility, choices in Levels 1–2 and ammunition multipliers. Boss questions stay within assigned skills. Stars use first-try maths accuracy: three for at least 90% and two lives remaining, two for at least 70%, otherwise one.
 

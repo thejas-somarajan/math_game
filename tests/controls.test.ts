@@ -10,7 +10,7 @@ import { defaultDifficulty, type Level } from "../src/types";
 const hooks = { change() {}, checkpoint() {}, finish() {}, sound() {} };
 const make = (
   id = 1,
-  flying: "training" | "standard" | "challenge" = "challenge",
+  flying: "training" | "standard" | "challenge" | "ace" = "challenge",
 ) =>
   new Controller(
     levels[id - 1] as Level,

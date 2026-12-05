@@ -13,6 +13,7 @@ import {
   hydrateProfile,
   hydrateSession,
   initialControl,
+  messageKinds,
   normaliseUsername,
   validUsername,
   type Control,
@@ -257,9 +258,15 @@ export async function dispatch(
     }
   }
   if (
-    ["control", "access", "resetPin", "delete", "profile", "import"].includes(
-      action,
-    )
+    [
+      "control",
+      "access",
+      "resetPin",
+      "delete",
+      "profile",
+      "import",
+      "message",
+    ].includes(action)
   ) {
     const account = await own(token, body.id),
       id = body.id;
@@ -286,6 +293,27 @@ export async function dispatch(
           };
         });
       return r.snapshot.val();
+    }
+    if (action === "message") {
+      const kind = body.kind;
+      if (!messageKinds.includes(kind)) fail(400, "Unknown message type.");
+      const text =
+        typeof body.text === "string"
+          ? body.text.replace(/\s+/g, " ").trim().slice(0, 140)
+          : "";
+      if (kind === "note" && !text) fail(400, "Write a message first.");
+      const message = {
+        id: randomUUID(),
+        kind,
+        text:
+          text ||
+          (kind === "life"
+            ? "Here’s an extra life. Keep going!"
+            : "Shield on! You’re protected for ten seconds."),
+        at: Date.now(),
+      };
+      await root.child(`students/${id}/message`).set(message);
+      return message;
     }
     if (action === "profile") {
       await root
@@ -332,6 +360,7 @@ export async function dispatch(
       await root.update({
         [`students/${id}`]: null,
         [`learning/${id}`]: null,
+        [`live/${id}`]: null,
         [`credentials/${account.username}`]: null,
         [`leases/${id}`]: null,
         [`active/${id}`]: null,

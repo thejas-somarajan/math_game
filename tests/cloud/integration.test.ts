@@ -261,6 +261,81 @@ test(
               at: Date.now(),
             }),
           );
+          // Live flight feed: student writes own, tutor reads, others denied.
+          const liveState = {
+            at: Date.now(),
+            level: 3,
+            phase: "question",
+            practice: false,
+            flying: "ace",
+            score: 1200,
+            lives: 2,
+            ammo: 0,
+            capacity: 180,
+            shield: false,
+            bombs: 1,
+            segment: 1,
+            segments: 2,
+            progress: 0.5,
+            boss: false,
+            bossHp: 40,
+            bossMax: 40,
+            question: "? + 27 = 64",
+            tries: 2,
+            thinkingMs: 35000,
+            hits: 4,
+            auto: true,
+          };
+          await assertSucceeds(
+            set(ref(studentDb, `skyNumeracy/live/${id}`), liveState),
+          );
+          await assertFails(
+            set(ref(studentDb, `skyNumeracy/live/${id}`), {
+              ...liveState,
+              cheat: true,
+            }),
+          );
+          await assertFails(
+            set(ref(studentDb, `skyNumeracy/live/${second.id}`), liveState),
+          );
+          await assertFails(
+            set(ref(tutorDb, `skyNumeracy/live/${id}`), liveState),
+          );
+          assert.equal(
+            (await get(ref(tutorDb, `skyNumeracy/live/${id}/tries`))).val(),
+            2,
+          );
+          await assertFails(get(ref(otherDb, `skyNumeracy/live`)));
+          await assertFails(get(ref(studentDb, `skyNumeracy/live`)));
+          // Tutor messages and boosts.
+          const sent = (await dispatch(
+            { action: "message", id, kind: "life" },
+            tutorToken,
+          )) as any;
+          assert.equal(sent.kind, "life");
+          assert.equal(
+            (
+              await get(ref(studentDb, `skyNumeracy/students/${id}/message/id`))
+            ).val(),
+            sent.id,
+          );
+          await assert.rejects(
+            dispatch(
+              { action: "message", id, kind: "note", text: " " },
+              tutorToken,
+            ),
+            /Write a message/,
+          );
+          await assert.rejects(
+            dispatch({ action: "message", id, kind: "warp" }, tutorToken),
+            /Unknown message/,
+          );
+          await assert.rejects(
+            dispatch(
+              { action: "message", id, kind: "note", text: "hi" },
+              studentToken,
+            ),
+          );
           const session: Session = {
             id: "lesson",
             studentId: id,

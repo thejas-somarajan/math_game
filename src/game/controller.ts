@@ -54,11 +54,71 @@ export type Snapshot = {
 };
 export type Phase = "question" | "countdown" | "flight" | "paused" | "result";
 export type PauseReason = "student" | "tutor" | "network" | "hidden" | "access";
-export const flyingSettings = {
-  training: { speed: 0.8, interval: 1.25, health: 0.75 },
-  standard: { speed: 1, interval: 1, health: 1 },
-  challenge: { speed: 1.25, interval: 0.8, health: 1.3 },
+export type FlyingPreset = "training" | "standard" | "challenge" | "ace";
+// speed: projectile speed; interval: attack/wave spacing; health: boss HP;
+// extra: additional enemies per wave; armour: extra enemy hits;
+// drift: enemy movement speed; drop: one pickup per N kills;
+// recovery: invincibility frames after a hit; rage: boss fires faster below half HP.
+export const flyingSettings: Record<
+  FlyingPreset,
+  {
+    speed: number;
+    interval: number;
+    health: number;
+    extra: number;
+    armour: number;
+    drift: number;
+    drop: number;
+    recovery: number;
+    rage: number;
+  }
+> = {
+  training: {
+    speed: 0.8,
+    interval: 1.25,
+    health: 0.75,
+    extra: 0,
+    armour: 0,
+    drift: 1,
+    drop: 4,
+    recovery: 120,
+    rage: 1,
+  },
+  standard: {
+    speed: 1,
+    interval: 1,
+    health: 1,
+    extra: 0,
+    armour: 0,
+    drift: 1.1,
+    drop: 4,
+    recovery: 120,
+    rage: 0.85,
+  },
+  challenge: {
+    speed: 1.4,
+    interval: 0.7,
+    health: 1.6,
+    extra: 1,
+    armour: 0,
+    drift: 1.3,
+    drop: 5,
+    recovery: 90,
+    rage: 0.7,
+  },
+  ace: {
+    speed: 1.65,
+    interval: 0.55,
+    health: 2.1,
+    extra: 2,
+    armour: 1,
+    drift: 1.5,
+    drop: 7,
+    recovery: 70,
+    rage: 0.6,
+  },
 };
+export const flyingPresets = Object.keys(flyingSettings) as FlyingPreset[];
 export type GameHooks = {
   change: () => void;
   checkpoint: (s: Snapshot) => void;
@@ -84,6 +144,8 @@ export class Controller {
   practice = false;
   stopped = false;
   resumePhase: Phase = "flight";
+  /** Hits taken this flight (for the tutor's live view; not part of the saved world). */
+  hits = 0;
   constructor(
     public level: Level,
     public difficulty: Difficulty,
@@ -167,6 +229,36 @@ export class Controller {
   get flying() {
     return flyingSettings[this.difficulty.flying ?? "standard"];
   }
+  /** Tutor changed flying difficulty mid-flight: keep boss damage proportional. */
+  setFlying(preset: FlyingPreset) {
+    if (!flyingSettings[preset] || this.difficulty.flying === preset) return;
+    const ratio = this.w.bossMaxHp ? this.w.bossHp / this.w.bossMaxHp : 1;
+    this.difficulty.flying = preset;
+    this.w.bossMaxHp = Math.round(
+      this.level.bossConfig.health * this.flying.health,
+    );
+    this.w.bossHp = Math.max(1, Math.round(this.w.bossMaxHp * ratio));
+    if (this.checkpoint) {
+      this.checkpoint.difficulty = structuredClone(this.difficulty);
+      const cw = this.checkpoint.world;
+      const cr = cw.bossMaxHp ? cw.bossHp / cw.bossMaxHp : 1;
+      cw.bossMaxHp = this.w.bossMaxHp;
+      cw.bossHp = Math.max(1, Math.round(cw.bossMaxHp * cr));
+    }
+    this.hooks.change();
+  }
+  /** Tutor boost: restore a life (max 3) or grant a temporary shield. */
+  boost(kind: "life" | "shield") {
+    if (kind === "life") this.w.lives = Math.min(3, this.w.lives + 1);
+    else this.w.shield = Math.max(this.w.shield, 600);
+    this.hooks.change();
+  }
+  get progress() {
+    const total = this.level.duration * 60;
+    return this.w.bossActive
+      ? 1
+      : Math.max(0, Math.min(1, this.w.tick / total));
+  }
   resize(width: number) {
     width = Math.max(260, Math.min(2400, Math.round(width)));
     if (width === this.width) return;
@@ -198,6 +290,19 @@ export class Controller {
       down: false,
       fire: false,
     };
+  }
+  get enraged() {
+    return this.w.bossActive && this.w.bossHp <= this.w.bossMaxHp / 2;
+  }
+  get bossInterval() {
+    return Math.max(
+      18,
+      Math.round(
+        this.level.bossConfig.fireInterval *
+          this.flying.interval *
+          (this.enraged ? this.flying.rage : 1),
+      ),
+    );
   }
   get bossX() {
     return (
@@ -311,6 +416,7 @@ export class Controller {
   }
   damage() {
     if (this.w.invincible > 0 || this.w.shield > 0) return;
+    this.hits++;
     this.w.lives--;
     this.hooks.sound("hit");
     if (this.w.lives <= 0) {
@@ -321,7 +427,7 @@ export class Controller {
     } else {
       this.w.x = this.width / 2;
       this.w.y = 600;
-      this.w.invincible = 120;
+      this.w.invincible = this.flying.recovery;
     }
     this.hooks.change();
   }
@@ -412,7 +518,9 @@ export class Controller {
       );
       if (w.tick % interval === 0) {
         const i = w.wave++;
-        const n = 2 + (i % 2);
+        // Waves grow through the mission: later sectors send more fighters.
+        const n = 2 + (i % 2) + this.flying.extra + Math.min(2, w.segment);
+        const drift = this.flying.drift * (1 + w.segment * 0.15);
         for (let k = 0; k < n; k++)
           w.entities.push(
             this.entity(
@@ -420,10 +528,10 @@ export class Controller {
                 (60 + ((i * 83 + k * 137 + this.level.id * 23) % 360))) /
                 480,
               -k * 46 - 25,
-              Math.sin(i + k) * 0.45,
-              1.05 + this.level.id * 0.035,
+              Math.sin(i + k) * 0.45 * drift,
+              (1.05 + this.level.id * 0.035) * drift,
               i % 3,
-              1 + (i % 3 === 2 ? 1 : 0),
+              1 + (i % 3 === 2 ? 1 : 0) + this.flying.armour,
             ),
           );
       }
@@ -444,17 +552,12 @@ export class Controller {
           w.escort = 600;
         }
       }
-    } else if (
-      w.bossTime %
-        Math.round(
-          this.level.bossConfig.fireInterval * this.flying.interval,
-        ) ===
-      0
-    ) {
+    } else if (w.bossTime % this.bossInterval === 0) {
       const config = this.level.bossConfig;
+      const enraged = this.enraged;
       for (const vx of Array.from(
-        { length: config.bulletCount },
-        (_, i) => (i - (config.bulletCount - 1) / 2) * 1.15,
+        { length: config.bulletCount + (enraged ? 2 : 0) },
+        (_, i) => (i - (config.bulletCount + (enraged ? 2 : 0) - 1) / 2) * 1.15,
       ))
         w.enemyBullets.push(
           this.entity(
@@ -466,10 +569,8 @@ export class Controller {
           ),
         );
       if (
-        config.aimedShots &&
-        w.bossTime %
-          (Math.round(config.fireInterval * this.flying.interval) * 2) ===
-          0
+        (config.aimedShots || enraged) &&
+        (enraged || w.bossTime % (this.bossInterval * 2) === 0)
       ) {
         const angle = Math.atan2(w.y - 145, w.x - this.bossX);
         w.enemyBullets.push(
@@ -486,6 +587,9 @@ export class Controller {
     for (const e of w.entities) {
       e.age++;
       e.x += e.vx;
+      // Kind-1 fighters weave side to side on harder presets.
+      if (e.kind === 1 && this.flying.drift > 1.2)
+        e.x += Math.sin(e.age / 22) * 1.6;
       e.y += e.vy;
       if (e.kind !== 3 && e.age % Math.round(150 * this.flying.interval) === 0)
         w.enemyBullets.push(
@@ -535,7 +639,7 @@ export class Controller {
               w.score += 100;
               w.effects.push(this.entity(e.x, e.y, 0, 0, 1));
               this.hooks.sound("hit");
-              if (e.id % 4 === 0)
+              if (e.id % this.flying.drop === 0)
                 w.pickups.push(this.entity(e.x, e.y, 0, 1.2, e.id % 3));
             }
             break;
